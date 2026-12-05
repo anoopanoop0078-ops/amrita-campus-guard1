@@ -450,75 +450,6 @@ export function HomeView({
           </div>
         </section>
 
-        {/* Backup & Restore Card */}
-        <section className="rounded-2xl bg-[#131924] border border-slate-800/90 p-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h2 className="text-base font-semibold text-white">{t.backupTitle}</h2>
-              <p className="text-xs text-slate-400 mt-0.5">
-                {t.backupSubtitle}
-              </p>
-            </div>
-
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
-              <button
-                type="button"
-                onClick={handleExportBackup}
-                className="min-h-[44px] px-4 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-semibold flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors"
-              >
-                <Download className="w-4 h-4" />
-                <span>{t.exportBackup}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleTriggerImport}
-                className="min-h-[44px] px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs font-semibold flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors"
-              >
-                <Upload className="w-4 h-4 text-sky-400" />
-                <span>{t.importRestoreBackup}</span>
-              </button>
-
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".json,application/json"
-                onChange={handleFileSelected}
-                aria-label={t.selectBackupFileAria}
-                className="hidden"
-              />
-            </div>
-          </div>
-
-          {backupNotice && backupNoticeMessage && (
-            <div
-              role="status"
-              className={`mt-4 px-3.5 py-3 rounded-xl border flex items-start justify-between gap-3 text-xs ${
-                backupNotice.type === 'success'
-                  ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-200'
-                  : 'bg-rose-500/15 border-rose-500/40 text-rose-200'
-              }`}
-            >
-              <div className="flex items-start gap-2.5 min-w-0">
-                {backupNotice.type === 'success' ? (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                ) : (
-                  <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-                )}
-                <p className="leading-relaxed break-words">{backupNoticeMessage}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setBackupNotice(null)}
-                aria-label={t.dismissMessageAria}
-                className="min-w-[32px] min-h-[32px] -mr-1 -mt-1 rounded-lg flex items-center justify-center opacity-75 hover:opacity-100"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          )}
-        </section>
-
         {/* Active Duty Points Quick Grid */}
         <section className="rounded-2xl bg-[#131924] border border-slate-800/90 p-5">
           <div className="flex items-center justify-between gap-4 mb-4">
@@ -623,6 +554,75 @@ export function HomeView({
                 className="min-h-[44px] px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors"
               >
                 {t.cancel}
+              </button>
+            </div>
+          )}
+        </section>
+
+        {/* Backup & Restore Card */}
+        <section className="rounded-2xl bg-[#131924] border border-slate-800/90 p-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 className="text-base font-semibold text-white">{t.backupTitle}</h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                {t.backupSubtitle}
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={handleExportBackup}
+                className="min-h-[44px] px-4 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-semibold flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors"
+              >
+                <Download className="w-4 h-4" />
+                <span>{t.exportBackup}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleTriggerImport}
+                className="min-h-[44px] px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs font-semibold flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors"
+              >
+                <Upload className="w-4 h-4 text-sky-400" />
+                <span>{t.importRestoreBackup}</span>
+              </button>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".json,application/json"
+                onChange={handleFileSelected}
+                aria-label={t.selectBackupFileAria}
+                className="hidden"
+              />
+            </div>
+          </div>
+
+          {backupNotice && backupNoticeMessage && (
+            <div
+              role="status"
+              className={`mt-4 px-3.5 py-3 rounded-xl border flex items-start justify-between gap-3 text-xs ${
+                backupNotice.type === 'success'
+                  ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-200'
+                  : 'bg-rose-500/15 border-rose-500/40 text-rose-200'
+              }`}
+            >
+              <div className="flex items-start gap-2.5 min-w-0">
+                {backupNotice.type === 'success' ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                ) : (
+                  <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                )}
+                <p className="leading-relaxed break-words">{backupNoticeMessage}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBackupNotice(null)}
+                aria-label={t.dismissMessageAria}
+                className="min-w-[32px] min-h-[32px] -mr-1 -mt-1 rounded-lg flex items-center justify-center opacity-75 hover:opacity-100"
+              >
+                <X className="w-4 h-4" />
               </button>
             </div>
           )}
