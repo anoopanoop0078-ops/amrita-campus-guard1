@@ -53,7 +53,25 @@ export function useGuards() {
     }
   }, [guards]);
 
-  const totalCount = guards.length;
+  // Permanent sorted guards: HR first, then DW, then AGENCY, sorted alphabetically (A-Z) within each category
+  const sortedGuards = useMemo(() => {
+    const typeOrder: Record<GuardType, number> = {
+      HR: 1,
+      DW: 2,
+      AGENCY: 3,
+    };
+
+    return [...guards].sort((a, b) => {
+      const orderA = typeOrder[a.type] ?? 99;
+      const orderB = typeOrder[b.type] ?? 99;
+      if (orderA !== orderB) {
+        return orderA - orderB;
+      }
+      return a.name.localeCompare(b.name, undefined, { sensitivity: 'accent', numeric: true });
+    });
+  }, [guards]);
+
+  const totalCount = sortedGuards.length;
 
   const categoryCounts = useMemo(() => {
     let hr = 0;
@@ -222,7 +240,7 @@ export function useGuards() {
   }, []);
 
   return {
-    guards,
+    guards: sortedGuards,
     totalCount,
     categoryCounts,
     guardsWithPhoneCount,
