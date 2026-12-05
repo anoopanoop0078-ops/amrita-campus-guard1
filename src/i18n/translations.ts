@@ -98,7 +98,7 @@ export const TRANSLATIONS = {
 
     // Home Screen
     heroSubtitle:
-      'Campus security duty management with an interactive Google Maps road map, numbered guard posts, and fast location lookup.',
+      'Campus security duty management with an interactive OpenStreetMap road map, numbered guard posts, and fast location lookup.',
     openCampusMap: 'Open Campus Map',
     quickSearchPlaceholder:
       'Search any duty location by name or number (e.g. Main Gate, 5)...',
@@ -354,20 +354,20 @@ export const TRANSLATIONS = {
     routeNotFound:
       'No route found between your current location and this duty point.',
     routeQuotaError:
-      'Route calculation is temporarily unavailable due to Google Maps quota limits.',
+      'Routing service is busy right now. Please wait a moment and try again.',
     routeZeroResults:
       'No route could be found for this travel mode. Try switching between Walking and Driving.',
     routeGenericError:
-      'Route calculation is unavailable right now. Verify your connection or API settings and try again.',
+      'Route calculation is unavailable right now. Verify your internet connection and try again.',
 
-    // API Load States
-    mapsKeyMissingTitle: 'Google Maps API Key Not Configured',
-    mapsKeyMissingPrefix: 'Set',
+    // Map Load States
+    mapsKeyMissingTitle: 'OpenStreetMap Service Notice',
+    mapsKeyMissingPrefix: 'Map tiles load directly from',
     mapsKeyMissingSuffix:
-      'in your environment secrets to display the interactive Google Maps standard road map. Your duty points and backup tools remain available.',
-    mapsLoadErrorTitle: 'Unable to Load Google Maps',
+      'without requiring an API key. Your duty points and backup tools remain available.',
+    mapsLoadErrorTitle: 'Unable to Load Map Tiles',
     mapsLoadErrorBody:
-      'Please verify your network connection and Google Maps API key restrictions, then reload the page.',
+      'Please verify your network connection and reload the page.',
 
     // PWA Install & Offline
     installAppTitle: 'Install AMRITA CAMPUS GUARD',
@@ -377,6 +377,12 @@ export const TRANSLATIONS = {
     installingAppButton: 'Installing...',
     installAppSuccess:
       'AMRITA CAMPUS GUARD has been installed. You can now launch ACG directly from your home screen.',
+    installAndroidTitle: 'Install ACG on Android Chrome',
+    installAndroidStep1: 'Tap the Chrome menu icon at the top right of the browser',
+    installAndroidStep2: 'Select "Install app" or "Add to Home screen".',
+    installAndroidStep3: 'Confirm by tapping "Install".',
+    installAndroidPreviewNote:
+      'If using an embedded preview frame, open the live HTTPS app URL directly in Chrome to enable one-tap installation.',
     installIosButton: 'Install on iPhone / iPad',
     installIosTitle: 'Install ACG on iPhone / iPad',
     installIosStep1: 'Tap the Share icon in your Safari browser toolbar.',
@@ -408,7 +414,7 @@ export const TRANSLATIONS = {
 
     // Home Screen
     heroSubtitle:
-      'ഇന്ററാക്ടീവ് Google Maps റോഡ് മാപ്പ്, നമ്പർ ചെയ്ത ഗാർഡ് പോസ്റ്റുകൾ, വേഗത്തിലുള്ള ലൊക്കേഷൻ തിരയൽ എന്നിവയുള്ള ക്യാമ്പസ് സുരക്ഷാ ഡ്യൂട്ടി മാനേജ്‌മെന്റ്.',
+      'ഇന്ററാക്ടീവ് OpenStreetMap റോഡ് മാപ്പ്, നമ്പർ ചെയ്ത ഗാർഡ് പോസ്റ്റുകൾ, വേഗത്തിലുള്ള ലൊക്കേഷൻ തിരയൽ എന്നിവയുള്ള ക്യാമ്പസ് സുരക്ഷാ ഡ്യൂട്ടി മാനേജ്‌മെന്റ്.',
     openCampusMap: 'ക്യാമ്പസ് മാപ്പ് തുറക്കുക',
     quickSearchPlaceholder:
       'പേര് അല്ലെങ്കിൽ നമ്പർ ഉപയോഗിച്ച് തിരയുക (ഉദാ: Main Gate, 5)...',
@@ -673,20 +679,20 @@ export const TRANSLATIONS = {
     routeNotFound:
       'നിങ്ങളുടെ നിലവിലെ സ്ഥാനത്തിനും ഈ ഡ്യൂട്ടി പോയിന്റിനും ഇടയിൽ റൂട്ട് കണ്ടെത്താനായില്ല.',
     routeQuotaError:
-      'Google Maps ക്വാട്ട പരിധി കാരണം റൂട്ട് കണക്കാക്കൽ താൽക്കാലികമായി ലഭ്യമല്ല.',
+      'റൂട്ടിംഗ് സേവനം ഇപ്പോൾ തിരക്കിലാണ്. ദയവായി അൽപ്പസമയത്തിന് ശേഷം വീണ്ടും ശ്രമിക്കുക.',
     routeZeroResults:
       'ഈ യാത്രാ രീതിയിൽ റൂട്ട് കണ്ടെത്താനായില്ല. നടത്തവും ഡ്രൈവിംഗും തമ്മിൽ മാറ്റി ശ്രമിക്കുക.',
     routeGenericError:
-      'ഇപ്പോൾ റൂട്ട് കണക്കാക്കൽ ലഭ്യമല്ല. ഇന്റർനെറ്റ് കണക്ഷനോ API ക്രമീകരണങ്ങളോ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
+      'ഇപ്പോൾ റൂട്ട് കണക്കാക്കൽ ലഭ്യമല്ല. ഇന്റർനെറ്റ് കണക്ഷൻ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
 
-    // API Load States
-    mapsKeyMissingTitle: 'Google Maps API കീ സജ്ജമാക്കിയിട്ടില്ല',
-    mapsKeyMissingPrefix: 'ഇന്ററാക്ടീവ് Google Maps റോഡ് മാപ്പ് കാണിക്കാൻ',
+    // Map Load States
+    mapsKeyMissingTitle: 'OpenStreetMap സേവന അറിയിപ്പ്',
+    mapsKeyMissingPrefix: 'API കീ ഇല്ലാതെ തന്നെ',
     mapsKeyMissingSuffix:
-      'എന്നത് നിങ്ങളുടെ എൻവയൺമെന്റ് സീക്രട്ടുകളിൽ സജ്ജമാക്കുക. നിങ്ങളുടെ ഡ്യൂട്ടി പോയിന്റുകളും ബാക്കപ്പ് സൗകര്യങ്ങളും തുടർന്നും ഉപയോഗിക്കാം.',
-    mapsLoadErrorTitle: 'Google Maps ലോഡ് ചെയ്യാനായില്ല',
+      'വഴി മാപ്പ് ടൈലുകൾ നേരിട്ട് ലോഡ് ചെയ്യുന്നു. നിങ്ങളുടെ ഡ്യൂട്ടി പോയിന്റുകളും ബാക്കപ്പ് സൗകര്യങ്ങളും തുടർന്നും ഉപയോഗിക്കാം.',
+    mapsLoadErrorTitle: 'മാപ്പ് ടൈലുകൾ ലോഡ് ചെയ്യാനായില്ല',
     mapsLoadErrorBody:
-      'ദയവായി നിങ്ങളുടെ നെറ്റ്‌വർക്ക് കണക്ഷനും Google Maps API കീ നിയന്ത്രണങ്ങളും പരിശോധിച്ച് പേജ് റീലോഡ് ചെയ്യുക.',
+      'ദയവായി നിങ്ങളുടെ നെറ്റ്‌വർക്ക് കണക്ഷൻ പരിശോധിച്ച് പേജ് റീലോഡ് ചെയ്യുക.',
 
     // PWA Install & Offline
     installAppTitle: 'AMRITA CAMPUS GUARD ഇൻസ്റ്റാൾ ചെയ്യുക',
@@ -696,6 +702,12 @@ export const TRANSLATIONS = {
     installingAppButton: 'ഇൻസ്റ്റാൾ ചെയ്യുന്നു...',
     installAppSuccess:
       'AMRITA CAMPUS GUARD ഇൻസ്റ്റാൾ ചെയ്തു. ഇനി നിങ്ങളുടെ ഹോം സ്ക്രീനിൽ നിന്ന് നേരിട്ട് ACG തുറക്കാം.',
+    installAndroidTitle: 'Android Chrome-ൽ ACG ഇൻസ്റ്റാൾ ചെയ്യുക',
+    installAndroidStep1: 'ബ്രൗസറിന്റെ മുകളിൽ വലതുവശത്തുള്ള Chrome മെനു ഐക്കണിൽ ടാപ്പ് ചെയ്യുക',
+    installAndroidStep2: '"Install app" അല്ലെങ്കിൽ "Add to Home screen" തിരഞ്ഞെടുക്കുക.',
+    installAndroidStep3: '"Install" ടാപ്പ് ചെയ്ത് സ്ഥിരീകരിക്കുക.',
+    installAndroidPreviewNote:
+      'എംബഡഡ് പ്രിവ്യൂവിലാണ് തുറന്നിരിക്കുന്നതെങ്കിൽ, വൺ-ടാപ്പ് ഇൻസ്റ്റാളേഷനായി ലൈവ് HTTPS URL നേരിട്ട് Chrome-ൽ തുറക്കുക.',
     installIosButton: 'iPhone / iPad-ൽ ഇൻസ്റ്റാൾ ചെയ്യുക',
     installIosTitle: 'iPhone / iPad-ൽ ACG ഇൻസ്റ്റാൾ ചെയ്യുക',
     installIosStep1: 'Safari ടൂൾബാറിലെ Share ഐക്കണിൽ ടാപ്പ് ചെയ്യുക.',

@@ -22,7 +22,7 @@ export default defineConfig(() => {
           name: 'AMRITA CAMPUS GUARD',
           short_name: 'ACG',
           description:
-            'Mobile-first campus security duty management app with interactive Google Maps navigation, GPS tracking, and bilingual support.',
+            'Mobile-first campus security duty management app with interactive OpenStreetMap navigation, GPS tracking, and bilingual support.',
           start_url: '/',
           scope: '/',
           display: 'standalone',
@@ -67,23 +67,15 @@ export default defineConfig(() => {
               handler: 'NetworkOnly',
             },
             {
-              urlPattern: /^https:\/\/maps\.googleapis\.com\/.*/i,
+              urlPattern: /^https:\/\/.*\.tile\.openstreetmap\.org\/.*/i,
               handler: 'NetworkOnly',
             },
             {
-              urlPattern: /^https:\/\/maps\.gstatic\.com\/.*/i,
+              urlPattern: /^https:\/\/routing\.openstreetmap\.de\/.*/i,
               handler: 'NetworkOnly',
             },
             {
-              urlPattern: /^https:\/\/routes\.googleapis\.com\/.*/i,
-              handler: 'NetworkOnly',
-            },
-            {
-              urlPattern: /^https:\/\/places\.googleapis\.com\/.*/i,
-              handler: 'NetworkOnly',
-            },
-            {
-              urlPattern: /^https:\/\/.*\.ggpht\.com\/.*/i,
+              urlPattern: /^https:\/\/router\.project-osrm\.org\/.*/i,
               handler: 'NetworkOnly',
             },
             {

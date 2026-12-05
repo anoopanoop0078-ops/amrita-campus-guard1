@@ -1,16 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  APIProvider,
-  AdvancedMarker,
-  ColorScheme,
-  InfoWindow,
-  Map as GoogleMap,
-  type MapCameraChangedEvent,
-  type MapMouseEvent,
-  useAdvancedMarkerRef,
-  useMap,
-  useMapsLibrary,
-} from '@vis.gl/react-google-maps';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import {
   AlertTriangle,
   Car,
@@ -19,12 +9,10 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
-  Compass,
   Crosshair,
   Footprints,
   Loader2,
   LocateFixed,
-  MapPin,
   Minus,
   Navigation,
   Pencil,
@@ -59,21 +47,17 @@ import {
   shortestAngleDelta,
 } from '../utils/geolocation';
 
-const CAMPUS_MAP_ID = 'amrita-campus-road-map';
 const DEFAULT_FALLBACK_CENTER = { lat: 20.5937, lng: 78.9629 };
 const DEFAULT_FALLBACK_ZOOM = 5;
 const DETAIL_ZOOM = 17;
-const NAV_WALK_ZOOM = 18.5;
-const NAV_DRIVE_ZOOM = 17.5;
+const NAV_WALK_ZOOM = 18;
+const NAV_DRIVE_ZOOM = 17;
 const MIN_MAP_ZOOM = 2;
-const MAX_MAP_ZOOM = 21;
+const MAX_MAP_ZOOM = 19;
 const ROUTE_REROUTE_COOLDOWN_MS = 10000;
 const ARRIVAL_RADIUS_METERS = 20;
 
 type RouteTravelMode = 'WALKING' | 'DRIVING';
-type ComputeRoutesPromise = ReturnType<
-  typeof google.maps.routes.Route.computeRoutes
->;
 type RouteErrorState =
   | { kind: 'gps_unavailable' }
   | { kind: 'point_gps_pending'; number: number; name: string }
@@ -94,6 +78,45 @@ interface LiveNavigationProgress {
   remainingMillis: number;
   etaTimestamp: number;
   crossTrackMeters: number;
+}
+
+export interface PickedMapCoords {
+  lat: number;
+  lng: number;
+}
+
+interface UserLocationState {
+  lat: number;
+  lng: number;
+  accuracy: number;
+  heading: number | null;
+  speed: number | null;
+  updatedAt: number;
+}
+
+interface CampusSatelliteMapProps {
+  dutyPoints: DutyPoint[];
+  selectedPointId: string | null;
+  onSelectPoint: (id: string | null) => void;
+  onEditPoint: (point: DutyPoint) => void;
+  onQuickPickGps?: (point: DutyPoint) => void;
+  focusRequest?: { pointId: string; timestamp: number } | null;
+  isPickingLocation?: boolean;
+  pickingLabel?: string;
+  pickedGps?: { lat: number | null; lng: number | null } | null;
+  onPickLocation?: (coords: PickedMapCoords) => void;
+  onCancelPicking?: () => void;
+  isNavigating?: boolean;
+  onNavigationModeChange?: (navigating: boolean) => void;
+}
+
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function formatRouteDistance(meters: number, language: Language): string {
@@ -135,499 +158,443 @@ function getGpsSignalInfo(
   return { label: t.gpsWeakLabel(accuracy), tone: 'amber' };
 }
 
-export interface PickedMapCoords {
-  lat: number;
-  lng: number;
-}
-
-interface UserLocationState {
-  lat: number;
-  lng: number;
-  accuracy: number;
-  heading: number | null;
-  speed: number | null;
-  updatedAt: number;
-}
-
-interface CampusSatelliteMapProps {
-  dutyPoints: DutyPoint[];
-  selectedPointId: string | null;
-  onSelectPoint: (id: string | null) => void;
-  onEditPoint: (point: DutyPoint) => void;
-  onQuickPickGps?: (point: DutyPoint) => void;
-  focusRequest?: { pointId: string; timestamp: number } | null;
-  isPickingLocation?: boolean;
-  pickingLabel?: string;
-  pickedGps?: { lat: number | null; lng: number | null } | null;
-  onPickLocation?: (coords: PickedMapCoords) => void;
-  onCancelPicking?: () => void;
-  isNavigating?: boolean;
-  onNavigationModeChange?: (navigating: boolean) => void;
-}
-
-interface DutyPointMarkerProps {
-  point: DutyPoint;
-  isSelected: boolean;
-  isSearchHighlighted: boolean;
-  isDimmed: boolean;
-  showLabel: boolean;
-  zIndex: number;
-  onRegisterMarker: (
-    id: string,
-    marker: google.maps.marker.AdvancedMarkerElement | null
-  ) => void;
-  onMarkerClick: (
-    point: DutyPoint,
-    marker: google.maps.marker.AdvancedMarkerElement | null
-  ) => void;
-}
-
-function DutyPointMarker({
-  point,
-  isSelected,
-  isSearchHighlighted,
-  isDimmed,
-  showLabel,
-  zIndex,
-  onRegisterMarker,
-  onMarkerClick,
-}: DutyPointMarkerProps) {
-  const [markerRef, marker] = useAdvancedMarkerRef();
+function createDutyMarkerIcon(
+  point: DutyPoint,
+  options: {
+    isSelected: boolean;
+    isSearchHighlighted: boolean;
+    isDimmed: boolean;
+    showLabel: boolean;
+  }
+): L.DivIcon {
+  const { isSelected, isSearchHighlighted, isDimmed, showLabel } = options;
   const textColor = getMarkerTextColor(point.color);
+  const showNamePill = isSelected || showLabel || isSearchHighlighted;
 
-  useEffect(() => {
-    onRegisterMarker(point.id, marker);
-    return () => {
-      onRegisterMarker(point.id, null);
-    };
-  }, [point.id, marker, onRegisterMarker]);
+  const badgeSize = isSelected ? 40 : 32;
+  const ringStyle = isSelected
+    ? 'box-shadow: 0 0 0 3px #ffffff, 0 0 0 6px rgba(56, 189, 248, 0.45), 0 8px 20px rgba(0,0,0,0.65); transform: scale(1.06);'
+    : 'box-shadow: 0 0 0 2px #0B0F17, 0 4px 12px rgba(0,0,0,0.55);';
 
-  if (!hasValidGps(point.gps)) return null;
+  const labelHtml = showNamePill
+    ? `<span style="
+        margin-bottom: 4px;
+        padding: 2px 8px;
+        border-radius: 8px;
+        font-size: 11px;
+        font-weight: 600;
+        white-space: nowrap;
+        background: ${isSelected ? 'rgba(11,15,23,0.96)' : 'rgba(11,15,23,0.90)'};
+        color: ${isSelected ? '#ffffff' : '#f1f5f9'};
+        border: 1px solid ${isSelected ? '#38bdf8' : 'rgba(51,65,85,0.9)'};
+        box-shadow: 0 8px 18px rgba(0,0,0,0.45);
+        pointer-events: none;
+      "><span style="font-family: ui-monospace, monospace; opacity: 0.78; margin-right: 4px;">${escapeHtml(
+        String(point.number)
+      )}.</span>${escapeHtml(point.name)}</span>`
+    : '';
 
-  return (
-    <AdvancedMarker
-      ref={markerRef}
-      position={{ lat: point.gps!.lat!, lng: point.gps!.lng! }}
-      zIndex={zIndex}
-      title={`${point.number}. ${point.name}`}
-      onClick={() => onMarkerClick(point, marker)}
-    >
-      <div
-        className={`relative flex flex-col items-center cursor-pointer transition-opacity duration-150 ${
-          isDimmed ? 'opacity-40' : 'opacity-100'
-        }`}
-      >
-        {(isSelected || showLabel || isSearchHighlighted) && (
-          <span
-            className={`mb-1 px-2 py-0.5 rounded-lg text-[11px] font-semibold whitespace-nowrap shadow-xl border pointer-events-none ${
-              isSelected
-                ? 'bg-[#0B0F17]/95 text-white border-sky-400'
-                : 'bg-[#0B0F17]/90 text-slate-100 border-slate-700/90'
-            }`}
-          >
-            <span className="font-mono opacity-75 mr-1">{point.number}.</span>
-            {point.name}
-          </span>
-        )}
+  const html = `
+    <div style="
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      opacity: ${isDimmed ? '0.4' : '1'};
+      transition: opacity 150ms ease;
+      cursor: pointer;
+      transform: translate(-50%, ${showNamePill ? '-100%' : '-50%'});
+    ">
+      ${labelHtml}
+      <span style="
+        width: ${badgeSize}px;
+        height: ${badgeSize}px;
+        border-radius: 9999px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: 'JetBrains Mono', ui-monospace, monospace;
+        font-weight: 700;
+        font-size: 12px;
+        background-color: ${escapeHtml(point.color)};
+        color: ${escapeHtml(textColor)};
+        ${ringStyle}
+      ">${escapeHtml(String(point.number))}</span>
+    </div>
+  `;
 
-        <span
-          className={`flex items-center justify-center rounded-full font-mono font-bold text-xs tabular-nums transition-transform duration-150 ${
-            isSelected ? 'w-10 h-10 ring-3 ring-white scale-110' : 'w-8 h-8 ring-2 ring-[#0B0F17]'
-          }`}
-          style={{
-            backgroundColor: point.color,
-            color: textColor,
-            boxShadow: isSelected
-              ? '0 0 0 4px rgba(56, 189, 248, 0.4), 0 8px 20px rgba(0,0,0,0.65)'
-              : '0 4px 12px rgba(0,0,0,0.6)',
-          }}
-        >
-          {point.number}
-        </span>
-      </div>
-    </AdvancedMarker>
-  );
-}
-
-interface UserLocationMarkerProps {
-  location: UserLocationState;
-  mapHeading: number;
-  navigating: boolean;
-  onClick: (marker: google.maps.marker.AdvancedMarkerElement | null) => void;
-}
-
-function UserLocationMarker({
-  location,
-  mapHeading,
-  navigating,
-  onClick,
-}: UserLocationMarkerProps) {
-  const { t } = useLanguage();
-  const [markerRef, marker] = useAdvancedMarkerRef();
-  const [displayPos, setDisplayPos] = useState<LatLngPoint>({
-    lat: location.lat,
-    lng: location.lng,
+  return L.divIcon({
+    html,
+    className: '',
+    iconSize: [0, 0],
+    iconAnchor: [0, 0],
+    popupAnchor: [0, showNamePill ? -48 : -20],
   });
-  const displayPosRef = useRef<LatLngPoint>({
-    lat: location.lat,
-    lng: location.lng,
+}
+
+function createUserLocationIcon(
+  heading: number | null,
+  navigating: boolean
+): L.DivIcon {
+  const hasHeading = heading != null && Number.isFinite(heading);
+  const rotation = hasHeading ? normalizeAngleDegrees(heading!) : 0;
+
+  const html = hasHeading
+    ? `
+      <div style="
+        position: relative;
+        width: 44px;
+        height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transform: translate(-50%, -50%) rotate(${rotation}deg);
+        transition: transform 200ms ease-out;
+        cursor: pointer;
+      ">
+        <svg viewBox="0 0 44 44" width="44" height="44" style="position:absolute;inset:0;pointer-events:none;">
+          <defs>
+            <linearGradient id="osmNavConeGrad" x1="0%" y1="100%" x2="0%" y2="0%">
+              <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.5" />
+              <stop offset="100%" stop-color="#60A5FA" stop-opacity="0" />
+            </linearGradient>
+          </defs>
+          <path d="M22 22 L11 3 Q22 0 33 3 Z" fill="url(#osmNavConeGrad)" />
+        </svg>
+        <div style="
+          position: relative;
+          width: 24px;
+          height: 24px;
+          border-radius: 9999px;
+          background: #2563EB;
+          border: 2.5px solid #ffffff;
+          box-shadow: 0 3px 12px rgba(37,99,235,0.85);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        ">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="#ffffff">
+            <path d="M8 2L13 13L8 10.5L3 13L8 2Z" />
+          </svg>
+        </div>
+      </div>
+    `
+    : `
+      <div style="
+        position: relative;
+        width: 40px;
+        height: 40px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transform: translate(-50%, -50%);
+        cursor: pointer;
+      ">
+        <span style="
+          position: absolute;
+          width: ${navigating ? 32 : 28}px;
+          height: ${navigating ? 32 : 28}px;
+          border-radius: 9999px;
+          background: rgba(59, 130, 246, 0.28);
+          border: 1px solid rgba(96, 165, 250, 0.55);
+        "></span>
+        <span style="
+          position: relative;
+          width: 16px;
+          height: 16px;
+          border-radius: 9999px;
+          background: #2563EB;
+          border: 2.5px solid #ffffff;
+          box-shadow: 0 2px 8px rgba(37, 99, 235, 0.78);
+        "></span>
+      </div>
+    `;
+
+  return L.divIcon({
+    html,
+    className: '',
+    iconSize: [0, 0],
+    iconAnchor: [0, 0],
+    popupAnchor: [0, -14],
+  });
+}
+
+function createPickedDraftIcon(label: string): L.DivIcon {
+  const html = `
+    <div style="
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform: translate(-50%, -100%);
+      pointer-events: none;
+    ">
+      <div style="
+        padding: 2px 8px;
+        margin-bottom: 4px;
+        border-radius: 6px;
+        background: #38bdf8;
+        color: #020617;
+        font-size: 10px;
+        font-weight: 700;
+        white-space: nowrap;
+        box-shadow: 0 6px 14px rgba(0,0,0,0.45);
+      ">${escapeHtml(label)}</div>
+      <div style="
+        width: 30px;
+        height: 30px;
+        border-radius: 9999px;
+        background: #38bdf8;
+        color: #020617;
+        border: 3px solid #ffffff;
+        box-shadow: 0 6px 16px rgba(0,0,0,0.5);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        font-size: 14px;
+      ">+</div>
+    </div>
+  `;
+
+  return L.divIcon({
+    html,
+    className: '',
+    iconSize: [0, 0],
+    iconAnchor: [0, 0],
+  });
+}
+
+function buildDutyPointPopupElement(
+  point: DutyPoint,
+  language: Language,
+  t: TranslationBundle,
+  onEdit: (point: DutyPoint) => void
+): HTMLElement {
+  const container = document.createElement('div');
+  container.className = 'p-3 text-slate-100 space-y-2 min-w-[215px] max-w-[265px]';
+
+  // Header row
+  const header = document.createElement('div');
+  header.className = 'flex items-center gap-2 pr-4';
+
+  const numBadge = document.createElement('span');
+  numBadge.className =
+    'w-6 h-6 rounded-md flex items-center justify-center font-mono font-bold text-xs shrink-0';
+  numBadge.style.backgroundColor = point.color;
+  numBadge.style.color = getMarkerTextColor(point.color);
+  numBadge.textContent = String(point.number);
+
+  const titleWrap = document.createElement('div');
+  titleWrap.className = 'min-w-0';
+
+  const titleEl = document.createElement('div');
+  titleEl.className = 'text-xs font-bold text-white leading-tight truncate';
+  titleEl.textContent = point.name;
+
+  const metaEl = document.createElement('div');
+  metaEl.className = 'text-[11px] text-slate-400 truncate';
+  metaEl.textContent = `${translateCategory(point.category, language)} · ${translateStatus(
+    point.status,
+    language
+  )}`;
+
+  titleWrap.appendChild(titleEl);
+  titleWrap.appendChild(metaEl);
+  header.appendChild(numBadge);
+  header.appendChild(titleWrap);
+  container.appendChild(header);
+
+  // Shift row
+  const shiftEl = document.createElement('div');
+  shiftEl.className = 'text-[11px] text-slate-300';
+  shiftEl.append(`${t.shiftLabel} `);
+  const shiftValue = document.createElement('span');
+  shiftValue.className = 'text-slate-100 font-medium';
+  shiftValue.textContent = point.shift;
+  shiftEl.appendChild(shiftValue);
+  container.appendChild(shiftEl);
+
+  // Notes row
+  if (point.notes) {
+    const notesEl = document.createElement('p');
+    notesEl.className = 'text-[11px] text-slate-300 leading-snug line-clamp-2 m-0';
+    notesEl.textContent = point.notes;
+    container.appendChild(notesEl);
+  }
+
+  // Footer coordinates + Edit button
+  const footer = document.createElement('div');
+  footer.className =
+    'pt-1.5 border-t border-slate-800 flex items-center justify-between gap-2 text-[10px] font-mono tabular-nums text-emerald-400';
+
+  const coordSpan = document.createElement('span');
+  if (hasValidGps(point.gps)) {
+    coordSpan.textContent = `${point.gps!.lat!.toFixed(5)}, ${point.gps!.lng!.toFixed(5)}`;
+  }
+
+  const editBtn = document.createElement('button');
+  editBtn.type = 'button';
+  editBtn.className =
+    'px-2 py-1 rounded bg-sky-500 hover:bg-sky-400 text-slate-950 font-sans font-semibold text-[11px] cursor-pointer';
+  editBtn.textContent = t.edit;
+  editBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    onEdit(point);
   });
 
-  // Smoothly animate marker position between consecutive GPS fixes
-  useEffect(() => {
-    const startPos = displayPosRef.current;
-    const targetPos = { lat: location.lat, lng: location.lng };
-    const jumpMeters = calculateDistanceMeters(startPos, targetPos);
+  footer.appendChild(coordSpan);
+  footer.appendChild(editBtn);
+  container.appendChild(footer);
 
-    if (jumpMeters < 0.2 || jumpMeters > 300) {
-      displayPosRef.current = targetPos;
-      setDisplayPos(targetPos);
-      return;
+  return container;
+}
+
+function buildUserLocationPopupElement(
+  location: UserLocationState,
+  t: TranslationBundle
+): HTMLElement {
+  const container = document.createElement('div');
+  container.className = 'p-3 text-slate-100 space-y-1 min-w-[210px]';
+
+  const head = document.createElement('div');
+  head.className = 'flex items-center gap-1.5 pr-4';
+
+  const dot = document.createElement('span');
+  dot.className = 'w-2.5 h-2.5 rounded-full bg-blue-500 border border-white shrink-0';
+
+  const label = document.createElement('span');
+  label.className = 'text-xs font-bold text-blue-300';
+  label.textContent = t.yourLiveLocation;
+
+  head.appendChild(dot);
+  head.appendChild(label);
+  container.appendChild(head);
+
+  const coords = document.createElement('div');
+  coords.className = 'text-[11px] font-mono tabular-nums text-slate-200';
+  coords.textContent = `${t.latShort} ${location.lat.toFixed(6)} · ${t.lngShort} ${location.lng.toFixed(6)}`;
+  container.appendChild(coords);
+
+  const acc = document.createElement('div');
+  acc.className = 'text-[10px] text-slate-400';
+  acc.textContent = t.gpsAccuracyLiveText(location.accuracy);
+  container.appendChild(acc);
+
+  return container;
+}
+
+interface OsrmApiResponse {
+  code?: string;
+  routes?: Array<{
+    distance?: number;
+    duration?: number;
+    geometry?: {
+      coordinates?: Array<[number, number]>;
+    };
+  }>;
+}
+
+async function fetchSingleOsrmEndpoint(
+  url: string,
+  signal: AbortSignal
+): Promise<{
+  status: number;
+  data: OsrmApiResponse | null;
+}> {
+  const res = await fetch(url, { signal });
+  if (!res.ok) {
+    return { status: res.status, data: null };
+  }
+  const data = (await res.json()) as OsrmApiResponse;
+  return { status: res.status, data };
+}
+
+async function fetchOsmRoute(
+  origin: LatLngPoint,
+  dest: LatLngPoint,
+  mode: RouteTravelMode,
+  signal: AbortSignal
+): Promise<{ summary: RouteSummary | null; error: RouteErrorState | null }> {
+  const coords = `${origin.lng},${origin.lat};${dest.lng},${dest.lat}`;
+  const query = 'overview=full&geometries=geojson';
+
+  // Primary free OpenStreetMap routing servers (FOSSGIS OSRM foot & car profiles, zero API key required)
+  const primaryUrl =
+    mode === 'WALKING'
+      ? `https://routing.openstreetmap.de/routed-foot/route/v1/driving/${coords}?${query}`
+      : `https://routing.openstreetmap.de/routed-car/route/v1/driving/${coords}?${query}`;
+
+  // Fallback public OSRM server if routed-foot / routed-car is unavailable
+  const fallbackUrl = `https://router.project-osrm.org/route/v1/driving/${coords}?${query}`;
+
+  let responseData: OsrmApiResponse | null = null;
+  let lastStatus = 0;
+  let usedCarFallbackForWalk = false;
+
+  try {
+    const primary = await fetchSingleOsrmEndpoint(primaryUrl, signal);
+    lastStatus = primary.status;
+    if (primary.data && primary.data.code === 'Ok' && primary.data.routes?.length) {
+      responseData = primary.data;
     }
+  } catch (err) {
+    if (signal.aborted) {
+      return { summary: null, error: null };
+    }
+    console.warn('[Routing] Primary OSM routing endpoint failed, trying OSRM fallback:', err);
+  }
 
-    let rafId = 0;
-    const durationMs = 450;
-    const startTime = performance.now();
-
-    const step = (now: number) => {
-      const t = Math.min(1, (now - startTime) / durationMs);
-      const eased = 1 - Math.pow(1 - t, 3);
-      const next = {
-        lat: startPos.lat + (targetPos.lat - startPos.lat) * eased,
-        lng: startPos.lng + (targetPos.lng - startPos.lng) * eased,
-      };
-      displayPosRef.current = next;
-      setDisplayPos(next);
-      if (t < 1) {
-        rafId = window.requestAnimationFrame(step);
+  if (!responseData && !signal.aborted) {
+    try {
+      const fallback = await fetchSingleOsrmEndpoint(fallbackUrl, signal);
+      lastStatus = fallback.status;
+      if (fallback.data && fallback.data.code === 'Ok' && fallback.data.routes?.length) {
+        responseData = fallback.data;
+        usedCarFallbackForWalk = mode === 'WALKING';
       }
-    };
-
-    rafId = window.requestAnimationFrame(step);
-    return () => window.cancelAnimationFrame(rafId);
-  }, [location.lat, location.lng]);
-
-  const hasHeading = location.heading != null && Number.isFinite(location.heading);
-  const arrowRotation = hasHeading
-    ? normalizeAngleDegrees(location.heading! - mapHeading)
-    : 0;
-
-  return (
-    <AdvancedMarker
-      ref={markerRef}
-      position={displayPos}
-      zIndex={2000}
-      title={t.yourCurrentGpsTitle(location.accuracy)}
-      onClick={() => onClick(marker)}
-    >
-      <div
-        className="relative flex items-center justify-center w-11 h-11 cursor-pointer"
-        aria-label={t.yourCurrentGpsAria}
-      >
-        {hasHeading ? (
-          <div
-            className="relative flex items-center justify-center w-11 h-11 transition-transform duration-200 ease-out"
-            style={{ transform: `rotate(${arrowRotation}deg)` }}
-          >
-            {/* Directional forward sight cone */}
-            <svg
-              viewBox="0 0 44 44"
-              className="absolute inset-0 w-11 h-11 pointer-events-none"
-              aria-hidden="true"
-            >
-              <defs>
-                <linearGradient id="navConeGrad" x1="0%" y1="100%" x2="0%" y2="0%">
-                  <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.45" />
-                  <stop offset="100%" stopColor="#60A5FA" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-              <path d="M22 22 L11 3 Q22 0 33 3 Z" fill="url(#navConeGrad)" />
-            </svg>
-            {/* Crisp directional navigation puck */}
-            <div className="relative w-6 h-6 rounded-full bg-[#2563EB] border-[2.5px] border-white shadow-[0_3px_12px_rgba(37,99,235,0.85)] flex items-center justify-center">
-              <svg
-                viewBox="0 0 16 16"
-                className="w-3.5 h-3.5 text-white"
-                fill="currentColor"
-                aria-hidden="true"
-              >
-                <path d="M8 2L13 13L8 10.5L3 13L8 2Z" />
-              </svg>
-            </div>
-          </div>
-        ) : (
-          <>
-            <span
-              className={`absolute rounded-full bg-blue-500/35 animate-ping ${
-                navigating ? 'w-8 h-8' : 'w-7 h-7'
-              }`}
-            />
-            <span className="absolute w-6 h-6 rounded-full bg-blue-500/25 border border-blue-400/50" />
-            <span className="relative w-4 h-4 rounded-full bg-[#2563EB] border-[2.5px] border-white shadow-[0_2px_8px_rgba(37,99,235,0.75)]" />
-          </>
-        )}
-      </div>
-    </AdvancedMarker>
-  );
-}
-
-interface CampusRouteOverlayProps {
-  active: boolean;
-  isNavigating: boolean;
-  hasArrived: boolean;
-  remainingPath: LatLngPoint[] | null;
-  originLat: number | null;
-  originLng: number | null;
-  destLat: number | null;
-  destLng: number | null;
-  travelMode: RouteTravelMode;
-  fitTrigger: number;
-  onLoadingChange: (loading: boolean) => void;
-  onRouteResult: (summary: RouteSummary | null, error: RouteErrorState | null) => void;
-}
-
-/**
- * Computes and renders the live route polyline via the modern Routes API
- * (`Route.computeRoutes` + `createPolylines()`), replacing legacy `DirectionsService`.
- * Docs: https://developers.google.com/maps/documentation/javascript/routes?utm_campaign=gmp_mcp_codeassist_v1_aistudio
- */
-function CampusRouteOverlay({
-  active,
-  isNavigating,
-  hasArrived,
-  remainingPath,
-  originLat,
-  originLng,
-  destLat,
-  destLng,
-  travelMode,
-  fitTrigger,
-  onLoadingChange,
-  onRouteResult,
-}: CampusRouteOverlayProps) {
-  const map = useMap(CAMPUS_MAP_ID);
-  const routesLib = useMapsLibrary('routes');
-
-  const polylinesRef = useRef<google.maps.Polyline[]>([]);
-  const fullPathRef = useRef<LatLngPoint[]>([]);
-  const lastFetchedKeyRef = useRef<string | null>(null);
-  const inFlightRef = useRef<{
-    key: string;
-    promise: ComputeRoutesPromise;
-  } | null>(null);
-  const lastFittedTriggerRef = useRef<number>(0);
-  const lastViewportRef = useRef<google.maps.LatLngBounds | null>(null);
-
-  const onLoadingChangeRef = useRef(onLoadingChange);
-  const onRouteResultRef = useRef(onRouteResult);
-  onLoadingChangeRef.current = onLoadingChange;
-  onRouteResultRef.current = onRouteResult;
-
-  useEffect(() => {
-    if (
-      !active ||
-      originLat == null ||
-      originLng == null ||
-      destLat == null ||
-      destLng == null
-    ) {
-      polylinesRef.current.forEach((p) => p.setMap(null));
-      polylinesRef.current = [];
-      fullPathRef.current = [];
-      lastFetchedKeyRef.current = null;
-      inFlightRef.current = null;
-      lastViewportRef.current = null;
-      onLoadingChangeRef.current(false);
-      return;
-    }
-
-    if (!routesLib || !map) {
-      polylinesRef.current.forEach((p) => p.setMap(null));
-      onLoadingChangeRef.current(false);
-      return;
-    }
-
-    const fitPadding = isNavigating
-      ? { top: 96, right: 64, bottom: 185, left: 24 }
-      : { top: 120, right: 76, bottom: 220, left: 24 };
-
-    const requestKey = `${originLat},${originLng}->${destLat},${destLng}:${travelMode}`;
-    if (lastFetchedKeyRef.current === requestKey) {
-      polylinesRef.current.forEach((p) => {
-        if (p.getMap() !== map) p.setMap(map);
-        p.setOptions({
-          strokeColor: '#3B82F6',
-          strokeOpacity: hasArrived ? 0.35 : 0.98,
-          strokeWeight: isNavigating ? 7 : 6,
-        });
-      });
-      if (fitTrigger > lastFittedTriggerRef.current && lastViewportRef.current) {
-        lastFittedTriggerRef.current = fitTrigger;
-        map.fitBounds(lastViewportRef.current, fitPadding);
+    } catch (err) {
+      if (signal.aborted) {
+        return { summary: null, error: null };
       }
-      onLoadingChangeRef.current(false);
-      return;
+      console.error('[Routing] OSRM fallback request failed:', err);
+      return { summary: null, error: { kind: 'generic' } };
     }
+  }
 
-    let cancelled = false;
-    const reusesInFlight = inFlightRef.current?.key === requestKey;
-    let activePromise: ComputeRoutesPromise;
+  if (signal.aborted) {
+    return { summary: null, error: null };
+  }
 
-    if (reusesInFlight && inFlightRef.current) {
-      activePromise = inFlightRef.current.promise;
-    } else {
-      polylinesRef.current.forEach((p) => p.setMap(null));
-      polylinesRef.current = [];
-      fullPathRef.current = [];
-      lastFetchedKeyRef.current = null;
-      lastViewportRef.current = null;
-
-      const request: google.maps.routes.ComputeRoutesRequest = {
-        origin: { lat: originLat, lng: originLng },
-        destination: { lat: destLat, lng: destLng },
-        travelMode,
-        fields: ['path', 'distanceMeters', 'durationMillis', 'viewport'],
-      };
-
-      activePromise = routesLib.Route.computeRoutes(request);
-      inFlightRef.current = { key: requestKey, promise: activePromise };
+  if (!responseData) {
+    if (lastStatus === 429) {
+      return { summary: null, error: { kind: 'quota' } };
     }
+    return { summary: null, error: { kind: 'generic' } };
+  }
 
-    onLoadingChangeRef.current(true);
+  const primaryRoute = responseData.routes?.[0];
+  const rawCoords = primaryRoute?.geometry?.coordinates ?? [];
+  if (!primaryRoute || rawCoords.length < 2) {
+    return { summary: null, error: { kind: 'zero_results' } };
+  }
 
-    activePromise
-      .then(({ routes }) => {
-        if (cancelled) return;
-        if (inFlightRef.current?.key === requestKey) {
-          inFlightRef.current = null;
-        }
-        lastFetchedKeyRef.current = requestKey;
-        onLoadingChangeRef.current(false);
+  const path: LatLngPoint[] = rawCoords.map(([lng, lat]) => ({ lat, lng }));
+  const distanceMeters = primaryRoute.distance ?? 0;
+  const durationMillis = usedCarFallbackForWalk
+    ? Math.round((distanceMeters / 1.35) * 1000)
+    : Math.round((primaryRoute.duration ?? 0) * 1000);
 
-        if (!routes || routes.length === 0) {
-          onRouteResultRef.current(null, { kind: 'not_found' });
-          return;
-        }
-
-        const primaryRoute = routes[0];
-        const extractedPath: LatLngPoint[] = (primaryRoute.path ?? []).map((pt) => ({
-          lat: pt.lat,
-          lng: pt.lng,
-        }));
-        fullPathRef.current = extractedPath;
-
-        const newPolylines = primaryRoute.createPolylines();
-        newPolylines.forEach((polyline: google.maps.Polyline) => {
-          polyline.setOptions({
-            strokeColor: '#3B82F6',
-            strokeOpacity: 0.98,
-            strokeWeight: isNavigating ? 7 : 6,
-          });
-          polyline.setMap(map);
-        });
-        polylinesRef.current = newPolylines;
-
-        if (primaryRoute.viewport) {
-          lastViewportRef.current = primaryRoute.viewport;
-          // In live navigation mode, only fitBounds when user explicitly taps Fit Route
-          if (!isNavigating && fitTrigger !== lastFittedTriggerRef.current) {
-            lastFittedTriggerRef.current = fitTrigger;
-            map.fitBounds(primaryRoute.viewport, fitPadding);
-          } else if (isNavigating && fitTrigger > lastFittedTriggerRef.current && fitTrigger > 1) {
-            lastFittedTriggerRef.current = fitTrigger;
-            map.fitBounds(primaryRoute.viewport, fitPadding);
-          }
-        }
-
-        onRouteResultRef.current(
-          {
-            distanceMeters: primaryRoute.distanceMeters ?? 0,
-            durationMillis: primaryRoute.durationMillis ?? 0,
-            path: extractedPath,
-          },
-          null
-        );
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
-        if (inFlightRef.current?.key === requestKey) {
-          inFlightRef.current = null;
-        }
-        lastFetchedKeyRef.current = requestKey;
-        onLoadingChangeRef.current(false);
-
-        const errMsg = err instanceof Error ? err.message : String(err);
-        const upperMsg = errMsg.toUpperCase();
-        if (
-          upperMsg.includes('429') ||
-          upperMsg.includes('RESOURCE_EXHAUSTED') ||
-          upperMsg.includes('OVER_QUERY_LIMIT')
-        ) {
-          window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
-          onRouteResultRef.current(null, { kind: 'quota' });
-          return;
-        }
-
-        if (upperMsg.includes('ZERO_RESULTS') || upperMsg.includes('NOT_FOUND')) {
-          onRouteResultRef.current(null, { kind: 'zero_results' });
-          return;
-        }
-
-        console.error('Error computing route:', err);
-        onRouteResultRef.current(null, { kind: 'generic' });
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    routesLib,
-    map,
-    active,
-    isNavigating,
-    hasArrived,
-    originLat,
-    originLng,
-    destLat,
-    destLng,
-    travelMode,
-    fitTrigger,
-  ]);
-
-  // Continuously update remaining polyline path ahead of the user without re-querying API
-  useEffect(() => {
-    if (!active || polylinesRef.current.length === 0) return;
-
-    if (hasArrived) {
-      polylinesRef.current.forEach((p) => p.setOptions({ strokeOpacity: 0.25 }));
-      return;
-    }
-
-    if (
-      isNavigating &&
-      remainingPath &&
-      remainingPath.length >= 2 &&
-      polylinesRef.current.length === 1
-    ) {
-      polylinesRef.current[0].setPath(remainingPath);
-      polylinesRef.current[0].setOptions({ strokeOpacity: 0.98 });
-    } else if (fullPathRef.current.length >= 2 && polylinesRef.current.length === 1) {
-      polylinesRef.current[0].setPath(fullPathRef.current);
-      polylinesRef.current[0].setOptions({ strokeOpacity: 0.98 });
-    }
-  }, [active, isNavigating, hasArrived, remainingPath]);
-
-  useEffect(() => {
-    return () => {
-      polylinesRef.current.forEach((p) => p.setMap(null));
-      polylinesRef.current = [];
-    };
-  }, []);
-
-  return null;
+  return {
+    summary: {
+      distanceMeters,
+      durationMillis,
+      path,
+    },
+    error: null,
+  };
 }
 
-function CampusRoadMapInner({
+export function CampusSatelliteMap({
   dutyPoints,
   selectedPointId,
   onSelectPoint,
@@ -643,7 +610,6 @@ function CampusRoadMapInner({
   onNavigationModeChange,
 }: CampusSatelliteMapProps) {
   const { language, t } = useLanguage();
-  const map = useMap(CAMPUS_MAP_ID);
   const [showAllLabels, setShowAllLabels] = useState(false);
   const [mapSearch, setMapSearch] = useState('');
   const [showPendingTray, setShowPendingTray] = useState(false);
@@ -658,18 +624,24 @@ function CampusRoadMapInner({
     [onNavigationModeChange]
   );
 
-  // Active InfoWindow tracking
-  const markerInstancesRef = useRef<
-    Record<string, google.maps.marker.AdvancedMarkerElement | null>
-  >({});
+  // Leaflet instance & layer refs
+  const mapContainerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const [mapReady, setMapReady] = useState(false);
+  const dutyMarkersRef = useRef<Record<string, L.Marker>>({});
+  const userMarkerRef = useRef<L.Marker | null>(null);
+  const userAccuracyCircleRef = useRef<L.Circle | null>(null);
+  const pickedMarkerRef = useRef<L.Marker | null>(null);
+  const routeCasingRef = useRef<L.Polyline | null>(null);
+  const routeLineRef = useRef<L.Polyline | null>(null);
+
+  // Popup state
   const [infoWindowPointId, setInfoWindowPointId] = useState<string | null>(null);
-  const [userInfoOpen, setUserInfoOpen] = useState(false);
-  const [userMarkerAnchor, setUserMarkerAnchor] =
-    useState<google.maps.marker.AdvancedMarkerElement | null>(null);
-  const [markerRenderTick, setMarkerRenderTick] = useState(0);
 
   // User live GPS state (continuous watchPosition tracking)
   const [userLocation, setUserLocation] = useState<UserLocationState | null>(null);
+  const [animatedUserPos, setAnimatedUserPos] = useState<LatLngPoint | null>(null);
+  const animatedPosRef = useRef<LatLngPoint | null>(null);
   const [gpsStatus, setGpsStatus] = useState<'locating' | 'active' | 'error'>('locating');
   const [gpsErrorState, setGpsErrorState] = useState<{
     code: GpsErrorCode;
@@ -694,8 +666,6 @@ function CampusRoadMapInner({
 
   // Real-time live navigation state
   const [followUser, setFollowUser] = useState(true);
-  const [autoRotate, setAutoRotate] = useState(true);
-  const [mapHeading, setMapHeading] = useState(0);
   const [hasArrived, setHasArrived] = useState(false);
   const [isRerouting, setIsRerouting] = useState(false);
   const [liveProgress, setLiveProgress] = useState<LiveNavigationProgress | null>(null);
@@ -707,21 +677,29 @@ function CampusRoadMapInner({
     heading: number | null;
     updatedAt: number;
   } | null>(null);
-  const currentMapHeadingRef = useRef(0);
   const initialNavCameraAppliedRef = useRef(false);
   const offRouteCountRef = useRef(0);
   const lastRerouteAtRef = useRef(0);
+  const lastFetchedRouteKeyRef = useRef<string | null>(null);
+  const lastFittedRouteTriggerRef = useRef(0);
+  const fullRoutePathRef = useRef<LatLngPoint[]>([]);
 
-  // Notify Google Maps to resize cleanly when entering/exiting Full-Screen Navigation Mode
-  useEffect(() => {
-    if (!map) return;
-    const rafId = window.requestAnimationFrame(() => {
-      google.maps.event.trigger(map, 'resize');
-    });
-    return () => window.cancelAnimationFrame(rafId);
-  }, [map, navigating]);
+  // Live callback/state refs for Leaflet event listeners
+  const navigatingRef = useRef(navigating);
+  navigatingRef.current = navigating;
+  const followUserRef = useRef(followUser);
+  followUserRef.current = followUser;
+  const isPickingLocationRef = useRef(isPickingLocation);
+  isPickingLocationRef.current = isPickingLocation;
+  const onPickLocationRef = useRef(onPickLocation);
+  onPickLocationRef.current = onPickLocation;
+  const onSelectPointRef = useRef(onSelectPoint);
+  onSelectPointRef.current = onSelectPoint;
+  const onEditPointRef = useRef(onEditPoint);
+  onEditPointRef.current = onEditPoint;
+  const dutyPointsRef = useRef(dutyPoints);
+  dutyPointsRef.current = dutyPoints;
 
-  // Camera zoom tracking
   const gpsPoints = useMemo(
     () => dutyPoints.filter((p) => hasValidGps(p.gps)),
     [dutyPoints]
@@ -752,92 +730,166 @@ function CampusRoadMapInner({
       center: DEFAULT_FALLBACK_CENTER,
       zoom: DEFAULT_FALLBACK_ZOOM,
     };
-    // Intentionally computed on initial mount so edits don't reset uncontrolled camera
+    // Intentionally computed once on mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const [currentZoom, setCurrentZoom] = useState<number>(initialCamera.zoom);
   const didInitialFitRef = useRef(false);
-  const dutyPointsRef = useRef(dutyPoints);
-  dutyPointsRef.current = dutyPoints;
-  const mapRef = useRef<google.maps.Map | null>(null);
-  mapRef.current = map;
 
-  const registerMarker = useCallback(
-    (id: string, marker: google.maps.marker.AdvancedMarkerElement | null) => {
-      if (marker) {
-        markerInstancesRef.current[id] = marker;
-      } else {
-        delete markerInstancesRef.current[id];
+  // Initialize Leaflet + OpenStreetMap standard road tiles
+  useEffect(() => {
+    if (!mapContainerRef.current || mapRef.current) return;
+
+    const map = L.map(mapContainerRef.current, {
+      center: [initialCamera.center.lat, initialCamera.center.lng],
+      zoom: initialCamera.zoom,
+      minZoom: MIN_MAP_ZOOM,
+      maxZoom: MAX_MAP_ZOOM,
+      zoomControl: false,
+      attributionControl: false,
+    });
+
+    L.control.attribution({ position: 'bottomleft', prefix: false }).addTo(map);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
+      maxZoom: MAX_MAP_ZOOM,
+      maxNativeZoom: 19,
+    }).addTo(map);
+
+    map.on('zoomend', () => {
+      setCurrentZoom(Math.round(map.getZoom()));
+    });
+
+    map.on('dragstart', () => {
+      if (navigatingRef.current && followUserRef.current) {
+        setFollowUser(false);
       }
-      setMarkerRenderTick((n) => n + 1);
-    },
-    []
-  );
+    });
+
+    map.on('click', (ev: L.LeafletMouseEvent) => {
+      if (isPickingLocationRef.current && onPickLocationRef.current) {
+        onPickLocationRef.current({
+          lat: Number(ev.latlng.lat.toFixed(6)),
+          lng: Number(ev.latlng.lng.toFixed(6)),
+        });
+        return;
+      }
+
+      if (navigatingRef.current) return;
+
+      onSelectPointRef.current(null);
+      setInfoWindowPointId(null);
+    });
+
+    mapRef.current = map;
+    setMapReady(true);
+
+    return () => {
+      map.remove();
+      mapRef.current = null;
+      setMapReady(false);
+      dutyMarkersRef.current = {};
+      userMarkerRef.current = null;
+      userAccuracyCircleRef.current = null;
+      pickedMarkerRef.current = null;
+      routeCasingRef.current = null;
+      routeLineRef.current = null;
+    };
+  }, [initialCamera]);
+
+  // Invalidate Leaflet container size cleanly when entering/exiting Full-Screen Navigation Mode or container resizes
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapContainerRef.current) return;
+
+    const rafId = window.requestAnimationFrame(() => {
+      map.invalidateSize();
+    });
+
+    const observer = new ResizeObserver(() => {
+      map.invalidateSize();
+    });
+    observer.observe(mapContainerRef.current);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      observer.disconnect();
+    };
+  }, [mapReady, navigating]);
 
   const fitAllGpsPoints = useCallback(() => {
+    const map = mapRef.current;
     if (!map) return;
     const valid = dutyPointsRef.current.filter((p) => hasValidGps(p.gps));
     if (valid.length >= 2) {
-      const bounds = new google.maps.LatLngBounds();
-      valid.forEach((p) => {
-        bounds.extend({ lat: p.gps!.lat!, lng: p.gps!.lng! });
-      });
+      const bounds = L.latLngBounds(
+        valid.map((p) => [p.gps!.lat!, p.gps!.lng!] as [number, number])
+      );
       if (userLocation) {
-        bounds.extend({ lat: userLocation.lat, lng: userLocation.lng });
+        bounds.extend([userLocation.lat, userLocation.lng]);
       }
-      map.fitBounds(bounds, { top: 80, right: 72, bottom: 160, left: 24 });
+      map.fitBounds(bounds, {
+        paddingTopLeft: [24, 80],
+        paddingBottomRight: [72, 160],
+        maxZoom: DETAIL_ZOOM,
+      });
       return;
     }
     if (valid.length === 1) {
-      map.panTo({ lat: valid[0].gps!.lat!, lng: valid[0].gps!.lng! });
-      map.setZoom(DETAIL_ZOOM);
+      map.setView([valid[0].gps!.lat!, valid[0].gps!.lng!], DETAIL_ZOOM, {
+        animate: true,
+      });
       return;
     }
     if (userLocation) {
-      map.panTo({ lat: userLocation.lat, lng: userLocation.lng });
-      map.setZoom(DETAIL_ZOOM);
+      map.setView([userLocation.lat, userLocation.lng], DETAIL_ZOOM, {
+        animate: true,
+      });
       return;
     }
-    map.panTo(DEFAULT_FALLBACK_CENTER);
-    map.setZoom(DEFAULT_FALLBACK_ZOOM);
-  }, [map, userLocation]);
+    map.setView(
+      [DEFAULT_FALLBACK_CENTER.lat, DEFAULT_FALLBACK_CENTER.lng],
+      DEFAULT_FALLBACK_ZOOM,
+      { animate: true }
+    );
+  }, [userLocation]);
 
   // Fit bounds once on initial load when multiple GPS points exist
   useEffect(() => {
-    if (!map || didInitialFitRef.current) return;
+    if (!mapReady || didInitialFitRef.current) return;
     didInitialFitRef.current = true;
     if (!focusRequest && gpsPoints.length >= 2) {
       fitAllGpsPoints();
     }
-  }, [map, focusRequest, gpsPoints.length, fitAllGpsPoints]);
+  }, [mapReady, focusRequest, gpsPoints.length, fitAllGpsPoints]);
 
-  const centerOnGpsPoint = useCallback(
-    (point: DutyPoint, targetZoom = DETAIL_ZOOM) => {
-      if (!map || !hasValidGps(point.gps)) return;
-      map.panTo({ lat: point.gps!.lat!, lng: point.gps!.lng! });
-      const existingZoom = map.getZoom() ?? DEFAULT_FALLBACK_ZOOM;
-      if (existingZoom < targetZoom) {
-        map.setZoom(targetZoom);
-      }
-    },
-    [map]
-  );
+  const centerOnGpsPoint = useCallback((point: DutyPoint, targetZoom = DETAIL_ZOOM) => {
+    const map = mapRef.current;
+    if (!map || !hasValidGps(point.gps)) return;
+    const existingZoom = map.getZoom();
+    map.setView(
+      [point.gps!.lat!, point.gps!.lng!],
+      Math.max(existingZoom, targetZoom),
+      { animate: true }
+    );
+  }, []);
 
-  // Respond to external focus requests (e.g., from Home, Duty List, or after saving GPS)
+  // Respond to external focus requests (e.g., from Home, Details "Show in Map", or saving GPS)
   useEffect(() => {
-    if (!focusRequest) return;
+    if (!mapReady || !focusRequest) return;
     const target = dutyPointsRef.current.find((p) => p.id === focusRequest.pointId);
     if (!target) return;
 
     if (hasValidGps(target.gps)) {
       centerOnGpsPoint(target, DETAIL_ZOOM);
       setInfoWindowPointId(target.id);
-      setUserInfoOpen(false);
     } else {
       setInfoWindowPointId(null);
     }
-  }, [focusRequest, centerOnGpsPoint]);
+  }, [mapReady, focusRequest, centerOnGpsPoint]);
 
   const selectedPoint = useMemo(
     () => dutyPoints.find((p) => p.id === selectedPointId) ?? null,
@@ -848,18 +900,6 @@ function CampusRoadMapInner({
     () => (selectedPoint ? dutyPoints.findIndex((p) => p.id === selectedPoint.id) : -1),
     [dutyPoints, selectedPoint]
   );
-
-  const infoWindowPoint = useMemo(() => {
-    if (!infoWindowPointId) return null;
-    const found = dutyPoints.find((p) => p.id === infoWindowPointId);
-    return found && hasValidGps(found.gps) ? found : null;
-  }, [dutyPoints, infoWindowPointId]);
-
-  const infoWindowAnchor = useMemo(() => {
-    if (!infoWindowPoint) return null;
-    void markerRenderTick;
-    return markerInstancesRef.current[infoWindowPoint.id] ?? null;
-  }, [infoWindowPoint, markerRenderTick]);
 
   const searchMatches = useMemo(() => {
     const q = mapSearch.trim().toLowerCase();
@@ -878,37 +918,168 @@ function CampusRoadMapInner({
     [searchMatches]
   );
 
-  const handleZoomChanged = (ev: MapCameraChangedEvent) => {
-    if (typeof ev.detail?.zoom === 'number') {
-      setCurrentZoom(Math.round(ev.detail.zoom));
+  const handleDutyMarkerClick = useCallback(
+    (point: DutyPoint) => {
+      if (isPickingLocationRef.current && onPickLocationRef.current && hasValidGps(point.gps)) {
+        onPickLocationRef.current({
+          lat: point.gps!.lat!,
+          lng: point.gps!.lng!,
+        });
+        return;
+      }
+      if (navigatingRef.current) {
+        if (hasValidGps(point.gps)) {
+          centerOnGpsPoint(point, DETAIL_ZOOM);
+        }
+        return;
+      }
+      onSelectPointRef.current(point.id);
+      setInfoWindowPointId(point.id);
+      centerOnGpsPoint(point, DETAIL_ZOOM);
+    },
+    [centerOnGpsPoint]
+  );
+
+  // Sync Duty Point Markers and their Popups onto Leaflet
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+
+    const activeIds = new Set<string>();
+
+    gpsPoints.forEach((point, index) => {
+      activeIds.add(point.id);
+      const lat = point.gps!.lat!;
+      const lng = point.gps!.lng!;
+
+      const isRouteDest = navigating && routeDestId === point.id;
+      const isSelected = navigating ? isRouteDest : point.id === selectedPointId;
+      const isSearchHighlighted =
+        !navigating && mapSearch.trim() !== '' && matchingIds.has(point.id);
+      const isDimmed = navigating
+        ? !isRouteDest
+        : mapSearch.trim() !== '' && !matchingIds.has(point.id);
+      const showLabel = navigating ? isRouteDest : showAllLabels;
+      const zIndexOffset = isSelected ? 1000 : isSearchHighlighted ? 900 : 100 + index;
+
+      const icon = createDutyMarkerIcon(point, {
+        isSelected,
+        isSearchHighlighted,
+        isDimmed,
+        showLabel,
+      });
+
+      const existingMarker = dutyMarkersRef.current[point.id];
+      const popupEl = buildDutyPointPopupElement(point, language, t, (pt) =>
+        onEditPointRef.current(pt)
+      );
+
+      if (existingMarker) {
+        const curLatLng = existingMarker.getLatLng();
+        if (curLatLng.lat !== lat || curLatLng.lng !== lng) {
+          existingMarker.setLatLng([lat, lng]);
+        }
+        existingMarker.setIcon(icon);
+        existingMarker.setZIndexOffset(zIndexOffset);
+        existingMarker.off('click');
+        existingMarker.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          handleDutyMarkerClick(point);
+        });
+        if (existingMarker.getPopup()) {
+          existingMarker.setPopupContent(popupEl);
+        } else {
+          existingMarker.bindPopup(popupEl, {
+            className: 'campus-leaflet-popup',
+            maxWidth: 270,
+          });
+        }
+      } else {
+        const marker = L.marker([lat, lng], {
+          icon,
+          zIndexOffset,
+          title: `${point.number}. ${point.name}`,
+        })
+          .bindPopup(popupEl, {
+            className: 'campus-leaflet-popup',
+            maxWidth: 270,
+          })
+          .addTo(map);
+
+        marker.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          handleDutyMarkerClick(point);
+        });
+
+        marker.on('popupclose', () => {
+          setInfoWindowPointId((curr) => (curr === point.id ? null : curr));
+        });
+
+        dutyMarkersRef.current[point.id] = marker;
+      }
+    });
+
+    // Remove deleted or GPS-cleared markers
+    Object.keys(dutyMarkersRef.current).forEach((id) => {
+      if (!activeIds.has(id)) {
+        dutyMarkersRef.current[id].remove();
+        delete dutyMarkersRef.current[id];
+      }
+    });
+  }, [
+    mapReady,
+    gpsPoints,
+    selectedPointId,
+    navigating,
+    routeDestId,
+    mapSearch,
+    matchingIds,
+    showAllLabels,
+    language,
+    t,
+    handleDutyMarkerClick,
+  ]);
+
+  // Open or close active duty point popup cleanly
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+
+    if (isPickingLocation || navigating || !infoWindowPointId) {
+      map.closePopup();
+      return;
     }
-  };
 
-  const handleHeadingChanged = (ev: MapCameraChangedEvent) => {
-    if (typeof ev.detail?.heading === 'number') {
-      const normalized = normalizeAngleDegrees(ev.detail.heading);
-      currentMapHeadingRef.current = normalized;
-      setMapHeading(normalized);
+    const marker = dutyMarkersRef.current[infoWindowPointId];
+    if (marker && !marker.isPopupOpen()) {
+      marker.openPopup();
     }
-  };
+  }, [mapReady, infoWindowPointId, isPickingLocation, navigating]);
 
-  const handleMapDragStart = () => {
-    if (navigating && followUser) {
-      setFollowUser(false);
+  // Sync Draft GPS Pick Marker when picking location
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+
+    if (isPickingLocation && hasValidGps(pickedGps)) {
+      const lat = pickedGps!.lat!;
+      const lng = pickedGps!.lng!;
+      const icon = createPickedDraftIcon(t.currentSavedGpsPin);
+      if (pickedMarkerRef.current) {
+        pickedMarkerRef.current.setLatLng([lat, lng]);
+        pickedMarkerRef.current.setIcon(icon);
+      } else {
+        pickedMarkerRef.current = L.marker([lat, lng], {
+          icon,
+          zIndexOffset: 1900,
+          interactive: false,
+        }).addTo(map);
+      }
+    } else if (pickedMarkerRef.current) {
+      pickedMarkerRef.current.remove();
+      pickedMarkerRef.current = null;
     }
-  };
-
-  const handleZoomIn = () => {
-    if (!map) return;
-    const z = map.getZoom() ?? currentZoom;
-    map.setZoom(Math.min(MAX_MAP_ZOOM, z + 1));
-  };
-
-  const handleZoomOut = () => {
-    if (!map) return;
-    const z = map.getZoom() ?? currentZoom;
-    map.setZoom(Math.max(MIN_MAP_ZOOM, z - 1));
-  };
+  }, [mapReady, isPickingLocation, pickedGps, t.currentSavedGpsPin]);
 
   // Continuous real-time GPS tracking via navigator.geolocation.watchPosition()
   useEffect(() => {
@@ -1018,16 +1189,14 @@ function CampusRoadMapInner({
           const activeMap = mapRef.current;
           if (centerOnNextFixRef.current && activeMap) {
             centerOnNextFixRef.current = false;
-            activeMap.panTo({ lat: nextLoc.lat, lng: nextLoc.lng });
-            const z = activeMap.getZoom() ?? DEFAULT_FALLBACK_ZOOM;
-            if (z < DETAIL_ZOOM) {
-              activeMap.setZoom(DETAIL_ZOOM);
-            }
+            const z = activeMap.getZoom();
+            activeMap.setView([nextLoc.lat, nextLoc.lng], Math.max(z, DETAIL_ZOOM), {
+              animate: true,
+            });
           }
         },
         (geoError) => {
           if (cancelled) return;
-          // Fall back once to standard Wi-Fi/network accuracy if high-accuracy GPS is unavailable or times out
           if (
             highAccuracy &&
             !useFallbackAccuracyRef.current &&
@@ -1064,39 +1233,152 @@ function CampusRoadMapInner({
       cancelled = true;
       clearActiveWatch();
     };
-    // Re-run when user triggers manual retry via watchSession
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [watchSession]);
+
+  // Smoothly animate user GPS dot/arrow between consecutive fixes
+  useEffect(() => {
+    if (!userLocation) {
+      animatedPosRef.current = null;
+      setAnimatedUserPos(null);
+      return;
+    }
+
+    const targetPos: LatLngPoint = { lat: userLocation.lat, lng: userLocation.lng };
+    const startPos = animatedPosRef.current;
+
+    if (!startPos) {
+      animatedPosRef.current = targetPos;
+      setAnimatedUserPos(targetPos);
+      return;
+    }
+
+    const jumpMeters = calculateDistanceMeters(startPos, targetPos);
+    if (jumpMeters < 0.2 || jumpMeters > 300) {
+      animatedPosRef.current = targetPos;
+      setAnimatedUserPos(targetPos);
+      return;
+    }
+
+    let rafId = 0;
+    const durationMs = 450;
+    const startTime = performance.now();
+
+    const step = (now: number) => {
+      const progress = Math.min(1, (now - startTime) / durationMs);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const next = {
+        lat: startPos.lat + (targetPos.lat - startPos.lat) * eased,
+        lng: startPos.lng + (targetPos.lng - startPos.lng) * eased,
+      };
+      animatedPosRef.current = next;
+      setAnimatedUserPos(next);
+      if (progress < 1) {
+        rafId = window.requestAnimationFrame(step);
+      }
+    };
+
+    rafId = window.requestAnimationFrame(step);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [userLocation?.lat, userLocation?.lng]);
+
+  // Sync Blue User Location Marker & Accuracy Circle on Leaflet Map
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+
+    if (!userLocation || !animatedUserPos) {
+      userMarkerRef.current?.remove();
+      userMarkerRef.current = null;
+      userAccuracyCircleRef.current?.remove();
+      userAccuracyCircleRef.current = null;
+      return;
+    }
+
+    const pos: [number, number] = [animatedUserPos.lat, animatedUserPos.lng];
+    const icon = createUserLocationIcon(userLocation.heading, navigating);
+    const popupEl = buildUserLocationPopupElement(userLocation, t);
+
+    if (userAccuracyCircleRef.current) {
+      userAccuracyCircleRef.current.setLatLng(pos);
+      userAccuracyCircleRef.current.setRadius(Math.min(Math.max(userLocation.accuracy, 5), 250));
+    } else {
+      userAccuracyCircleRef.current = L.circle(pos, {
+        radius: Math.min(Math.max(userLocation.accuracy, 5), 250),
+        color: '#3B82F6',
+        weight: 1,
+        opacity: 0.45,
+        fillColor: '#3B82F6',
+        fillOpacity: 0.12,
+        interactive: false,
+      }).addTo(map);
+    }
+
+    if (userMarkerRef.current) {
+      userMarkerRef.current.setLatLng(pos);
+      userMarkerRef.current.setIcon(icon);
+      if (userMarkerRef.current.getPopup()) {
+        userMarkerRef.current.setPopupContent(popupEl);
+      }
+    } else {
+      const marker = L.marker(pos, {
+        icon,
+        zIndexOffset: 2000,
+        title: t.yourCurrentGpsTitle(userLocation.accuracy),
+      })
+        .bindPopup(popupEl, {
+          className: 'campus-leaflet-popup',
+          maxWidth: 250,
+        })
+        .addTo(map);
+
+      marker.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        if (!navigatingRef.current) {
+          setInfoWindowPointId(null);
+          marker.openPopup();
+        }
+      });
+
+      userMarkerRef.current = marker;
+    }
+  }, [mapReady, animatedUserPos, userLocation, navigating, t]);
 
   // Center map immediately if a queued "My Location" request arrived before map mounted
   useEffect(() => {
-    if (!map || !centerOnNextFixRef.current || !userLocation) return;
+    const map = mapRef.current;
+    if (!map || !mapReady || !centerOnNextFixRef.current || !userLocation) return;
     centerOnNextFixRef.current = false;
-    map.panTo({ lat: userLocation.lat, lng: userLocation.lng });
-    const z = map.getZoom() ?? DEFAULT_FALLBACK_ZOOM;
-    if (z < DETAIL_ZOOM) {
-      map.setZoom(DETAIL_ZOOM);
-    }
-  }, [map, userLocation]);
+    const z = map.getZoom();
+    map.setView([userLocation.lat, userLocation.lng], Math.max(z, DETAIL_ZOOM), {
+      animate: true,
+    });
+  }, [mapReady, userLocation]);
+
+  const handleZoomIn = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    map.setZoom(Math.min(MAX_MAP_ZOOM, map.getZoom() + 1));
+  };
+
+  const handleZoomOut = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    map.setZoom(Math.max(MIN_MAP_ZOOM, map.getZoom() - 1));
+  };
 
   const handleLocateUser = () => {
+    const map = mapRef.current;
     setGeoNoticeDismissed(true);
 
     if (navigating) {
       setFollowUser(true);
       if (userLocation && map) {
         const targetZoom = Math.max(
-          map.getZoom() ?? 0,
+          map.getZoom(),
           travelMode === 'WALKING' ? NAV_WALK_ZOOM : NAV_DRIVE_ZOOM
         );
-        const nextHeading =
-          autoRotate && userLocation.heading != null ? userLocation.heading : 0;
-        currentMapHeadingRef.current = nextHeading;
-        setMapHeading(nextHeading);
-        map.moveCamera({
-          center: { lat: userLocation.lat, lng: userLocation.lng },
-          zoom: targetZoom,
-          heading: nextHeading,
+        map.setView([userLocation.lat, userLocation.lng], targetZoom, {
+          animate: true,
         });
       }
       if (gpsStatus === 'error') {
@@ -1109,12 +1391,10 @@ function CampusRoadMapInner({
     }
 
     if (userLocation && map) {
-      map.panTo({ lat: userLocation.lat, lng: userLocation.lng });
-      const z = map.getZoom() ?? DEFAULT_FALLBACK_ZOOM;
-      if (z < DETAIL_ZOOM) {
-        map.setZoom(DETAIL_ZOOM);
-      }
-      // Also refresh watch if an earlier error occurred
+      const z = map.getZoom();
+      map.setView([userLocation.lat, userLocation.lng], Math.max(z, DETAIL_ZOOM), {
+        animate: true,
+      });
       if (gpsStatus === 'error') {
         setGpsStatus('locating');
         setGpsErrorState(null);
@@ -1131,7 +1411,6 @@ function CampusRoadMapInner({
     setWatchSession((n) => n + 1);
   };
 
-  // Destination duty point object for active route
   const routeDestPoint = useMemo(
     () => dutyPoints.find((p) => p.id === routeDestId) ?? null,
     [dutyPoints, routeDestId]
@@ -1158,6 +1437,171 @@ function CampusRoadMapInner({
     }
   }, [routeEnabled, userLocation, routeOrigin, gpsStatus, navigating]);
 
+  // Fetch & render OSM/OSRM route polyline on Leaflet
+  useEffect(() => {
+    const map = mapRef.current;
+    const active =
+      routeEnabled &&
+      routeDestPoint != null &&
+      hasValidGps(routeDestPoint.gps) &&
+      routeOrigin != null;
+
+    if (!active || !map || !mapReady || !routeOrigin || !routeDestPoint?.gps) {
+      routeCasingRef.current?.remove();
+      routeCasingRef.current = null;
+      routeLineRef.current?.remove();
+      routeLineRef.current = null;
+      fullRoutePathRef.current = [];
+      lastFetchedRouteKeyRef.current = null;
+      setRouteLoading(false);
+      return;
+    }
+
+    const destLat = routeDestPoint.gps.lat!;
+    const destLng = routeDestPoint.gps.lng!;
+    const requestKey = `${routeOrigin.lat},${routeOrigin.lng}->${destLat},${destLng}:${travelMode}`;
+
+    const drawPolylines = (coords: LatLngPoint[]) => {
+      const latLngs: [number, number][] = coords.map((pt) => [pt.lat, pt.lng]);
+
+      if (routeCasingRef.current) {
+        routeCasingRef.current.setLatLngs(latLngs);
+        routeCasingRef.current.setStyle({
+          weight: navigating ? 10 : 8,
+          opacity: hasArrived ? 0.2 : 0.72,
+        });
+      } else {
+        routeCasingRef.current = L.polyline(latLngs, {
+          color: '#0F172A',
+          weight: navigating ? 10 : 8,
+          opacity: hasArrived ? 0.2 : 0.72,
+          lineCap: 'round',
+          lineJoin: 'round',
+        }).addTo(map);
+      }
+
+      if (routeLineRef.current) {
+        routeLineRef.current.setLatLngs(latLngs);
+        routeLineRef.current.setStyle({
+          weight: navigating ? 6 : 5,
+          opacity: hasArrived ? 0.35 : 0.98,
+        });
+      } else {
+        routeLineRef.current = L.polyline(latLngs, {
+          color: '#3B82F6',
+          weight: navigating ? 6 : 5,
+          opacity: hasArrived ? 0.35 : 0.98,
+          lineCap: 'round',
+          lineJoin: 'round',
+        }).addTo(map);
+      }
+    };
+
+    const fitRouteBounds = (coords: LatLngPoint[]) => {
+      if (coords.length < 2) return;
+      const bounds = L.latLngBounds(coords.map((pt) => [pt.lat, pt.lng] as [number, number]));
+      const paddingTopLeft: [number, number] = navigating ? [24, 96] : [24, 120];
+      const paddingBottomRight: [number, number] = navigating ? [64, 185] : [76, 220];
+      map.fitBounds(bounds, { paddingTopLeft, paddingBottomRight });
+    };
+
+    if (lastFetchedRouteKeyRef.current === requestKey) {
+      if (fullRoutePathRef.current.length >= 2) {
+        drawPolylines(
+          navigating && liveRemainingPath && liveRemainingPath.length >= 2 && !hasArrived
+            ? liveRemainingPath
+            : fullRoutePathRef.current
+        );
+      }
+      if (routeFitTrigger > lastFittedRouteTriggerRef.current && fullRoutePathRef.current.length >= 2) {
+        lastFittedRouteTriggerRef.current = routeFitTrigger;
+        fitRouteBounds(fullRoutePathRef.current);
+      }
+      setRouteLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setRouteLoading(true);
+
+    fetchOsmRoute(routeOrigin, { lat: destLat, lng: destLng }, travelMode, controller.signal)
+      .then(({ summary, error }) => {
+        if (controller.signal.aborted) return;
+        lastFetchedRouteKeyRef.current = requestKey;
+        setRouteLoading(false);
+        setIsRerouting(false);
+
+        if (error || !summary) {
+          setRouteSummary(null);
+          setRouteErrorState(error ?? { kind: 'generic' });
+          return;
+        }
+
+        fullRoutePathRef.current = summary.path;
+        drawPolylines(summary.path);
+        setRouteSummary(summary);
+        setRouteErrorState(null);
+
+        if (!navigating && routeFitTrigger !== lastFittedRouteTriggerRef.current) {
+          lastFittedRouteTriggerRef.current = routeFitTrigger;
+          fitRouteBounds(summary.path);
+        } else if (
+          navigating &&
+          routeFitTrigger > lastFittedRouteTriggerRef.current &&
+          routeFitTrigger > 1
+        ) {
+          lastFittedRouteTriggerRef.current = routeFitTrigger;
+          fitRouteBounds(summary.path);
+        }
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        lastFetchedRouteKeyRef.current = requestKey;
+        setRouteLoading(false);
+        setIsRerouting(false);
+        setRouteSummary(null);
+        setRouteErrorState({ kind: 'generic' });
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [
+    mapReady,
+    routeEnabled,
+    routeDestPoint,
+    routeOrigin,
+    travelMode,
+    navigating,
+    hasArrived,
+    routeFitTrigger,
+    liveRemainingPath,
+  ]);
+
+  // Update remaining polyline path smoothly while navigating without re-fetching
+  useEffect(() => {
+    if (!routeEnabled || !routeLineRef.current || !routeCasingRef.current) return;
+
+    if (hasArrived) {
+      routeLineRef.current.setStyle({ opacity: 0.25 });
+      routeCasingRef.current.setStyle({ opacity: 0.15 });
+      return;
+    }
+
+    const activeCoords =
+      navigating && liveRemainingPath && liveRemainingPath.length >= 2
+        ? liveRemainingPath
+        : fullRoutePathRef.current;
+
+    if (activeCoords.length >= 2) {
+      const latLngs: [number, number][] = activeCoords.map((pt) => [pt.lat, pt.lng]);
+      routeLineRef.current.setLatLngs(latLngs);
+      routeCasingRef.current.setLatLngs(latLngs);
+      routeLineRef.current.setStyle({ opacity: 0.98 });
+      routeCasingRef.current.setStyle({ opacity: 0.72 });
+    }
+  }, [routeEnabled, navigating, hasArrived, liveRemainingPath]);
+
   // Real-time live navigation progress: remaining route/distance/ETA, arrival detection, and off-route rerouting
   useEffect(() => {
     if (
@@ -1175,7 +1619,7 @@ function CampusRoadMapInner({
     };
     const directDestMeters = calculateDistanceMeters(userLocation, destCoords);
 
-    // 1. Arrival detection (guarded against wide cell-tower inaccuracy)
+    // 1. Arrival detection
     if (directDestMeters <= ARRIVAL_RADIUS_METERS && userLocation.accuracy <= 45) {
       setHasArrived(true);
       setIsRerouting(false);
@@ -1194,7 +1638,7 @@ function CampusRoadMapInner({
       setHasArrived(false);
     }
 
-    // 2. Remaining distance, ETA & polyline progress along current route
+    // 2. Remaining distance, ETA & polyline progress
     if (!routeSummary || routeSummary.path.length === 0) {
       return;
     }
@@ -1236,7 +1680,7 @@ function CampusRoadMapInner({
       crossTrackMeters: analysis.crossTrackMeters,
     });
 
-    // 3. Smart off-route deviation recalculation (with accuracy & cooldown protection)
+    // 3. Smart off-route deviation recalculation
     const deviationThreshold = Math.max(
       travelMode === 'WALKING' ? 32 : 48,
       Math.min(userLocation.accuracy * 0.9, 65)
@@ -1272,38 +1716,18 @@ function CampusRoadMapInner({
     routeLoading,
   ]);
 
-  // Continuous live camera centering & heading-based map rotation while following user
+  // Continuous live camera centering while following user
   useEffect(() => {
+    const map = mapRef.current;
     if (!navigating || !followUser || !map || !userLocation) return;
 
     const targetZoom = travelMode === 'WALKING' ? NAV_WALK_ZOOM : NAV_DRIVE_ZOOM;
     const shouldSetZoom = !initialNavCameraAppliedRef.current;
     initialNavCameraAppliedRef.current = true;
 
-    let nextHeading: number | undefined;
-    if (autoRotate && userLocation.heading != null) {
-      const currentH = currentMapHeadingRef.current;
-      const delta = shortestAngleDelta(currentH, userLocation.heading);
-      if (Math.abs(delta) >= 4) {
-        nextHeading = normalizeAngleDegrees(currentH + delta * 0.7);
-      }
-    } else if (!autoRotate && currentMapHeadingRef.current !== 0) {
-      nextHeading = 0;
-    }
-
-    const cameraUpdate: google.maps.CameraOptions = {
-      center: { lat: userLocation.lat, lng: userLocation.lng },
-      ...(shouldSetZoom ? { zoom: Math.max(map.getZoom() ?? 0, targetZoom) } : {}),
-      ...(nextHeading !== undefined ? { heading: nextHeading } : {}),
-    };
-
-    if (nextHeading !== undefined) {
-      currentMapHeadingRef.current = nextHeading;
-      setMapHeading(nextHeading);
-    }
-
-    map.moveCamera(cameraUpdate);
-  }, [navigating, followUser, autoRotate, map, userLocation, travelMode]);
+    const nextZoom = shouldSetZoom ? Math.max(map.getZoom(), targetZoom) : map.getZoom();
+    map.setView([userLocation.lat, userLocation.lng], nextZoom, { animate: true });
+  }, [navigating, followUser, mapReady, userLocation, travelMode]);
 
   const handleClearRoute = useCallback(() => {
     setRouteEnabled(false);
@@ -1319,13 +1743,9 @@ function CampusRoadMapInner({
     setFollowUser(true);
     initialNavCameraAppliedRef.current = false;
     offRouteCountRef.current = 0;
+    lastFetchedRouteKeyRef.current = null;
+    fullRoutePathRef.current = [];
     setNavigating(false);
-
-    if (mapRef.current) {
-      currentMapHeadingRef.current = 0;
-      setMapHeading(0);
-      mapRef.current.moveCamera({ heading: 0, tilt: 0 });
-    }
   }, [setNavigating]);
 
   const handleShowRouteToPoint = useCallback(
@@ -1343,6 +1763,7 @@ function CampusRoadMapInner({
       setLiveRemainingPath(null);
       offRouteCountRef.current = 0;
       lastRerouteAtRef.current = Date.now();
+      lastFetchedRouteKeyRef.current = null;
 
       if (!target || !hasValidGps(target.gps)) {
         setNavigating(false);
@@ -1356,10 +1777,8 @@ function CampusRoadMapInner({
         return;
       }
 
-      // Enter dedicated Full-Screen Navigation Mode for GPS-ready duty points
       onSelectPoint(targetPointId);
       setInfoWindowPointId(null);
-      setUserInfoOpen(false);
       setRoutePanelOpen(false);
       setFollowUser(true);
       initialNavCameraAppliedRef.current = false;
@@ -1371,7 +1790,6 @@ function CampusRoadMapInner({
           setRouteErrorState({ kind: 'gps_unavailable' });
           return;
         }
-        // GPS is still locating — keep routeEnabled=true so it computes immediately once fix arrives
         setRouteEnabled(true);
         setRouteOrigin(null);
         return;
@@ -1395,55 +1813,6 @@ function CampusRoadMapInner({
       setRouteDestId(defaultTarget.id);
     }
   };
-
-  const handleRouteResult = useCallback(
-    (summary: RouteSummary | null, error: RouteErrorState | null) => {
-      setRouteSummary(summary);
-      setRouteErrorState(error);
-      setIsRerouting(false);
-    },
-    []
-  );
-
-  const handleMapClick = (ev: MapMouseEvent) => {
-    const latLng = ev.detail?.latLng;
-    if (isPickingLocation && onPickLocation && latLng) {
-      onPickLocation({
-        lat: Number(latLng.lat.toFixed(6)),
-        lng: Number(latLng.lng.toFixed(6)),
-      });
-      return;
-    }
-
-    if (navigating) return;
-
-    onSelectPoint(null);
-    setInfoWindowPointId(null);
-    setUserInfoOpen(false);
-  };
-
-  const handleDutyMarkerClick = useCallback(
-    (point: DutyPoint) => {
-      if (isPickingLocation && onPickLocation && hasValidGps(point.gps)) {
-        onPickLocation({
-          lat: point.gps!.lat!,
-          lng: point.gps!.lng!,
-        });
-        return;
-      }
-      if (navigating) {
-        if (hasValidGps(point.gps)) {
-          centerOnGpsPoint(point, DETAIL_ZOOM);
-        }
-        return;
-      }
-      onSelectPoint(point.id);
-      setInfoWindowPointId(point.id);
-      setUserInfoOpen(false);
-      centerOnGpsPoint(point, DETAIL_ZOOM);
-    },
-    [isPickingLocation, onPickLocation, navigating, onSelectPoint, centerOnGpsPoint]
-  );
 
   const cycleMarker = (direction: -1 | 1) => {
     if (dutyPoints.length === 0) return;
@@ -1500,6 +1869,7 @@ function CampusRoadMapInner({
         return t.routeGenericError;
     }
   })();
+
   const displayedDistanceMeters =
     liveProgress?.remainingMeters ?? routeSummary?.distanceMeters ?? 0;
   const displayedDurationMillis =
@@ -1512,7 +1882,7 @@ function CampusRoadMapInner({
     <div className="relative w-full h-full overflow-hidden bg-[#070B12] select-none touch-none">
       {/* Full-Screen Navigation Mode: Compact Top Destination & GPS Status Header */}
       {navigating && routeDestPoint && (
-        <div className="absolute top-3 left-3 right-3 pt-safe z-30 flex justify-center pointer-events-none">
+        <div className="absolute top-3 left-3 right-3 pt-safe z-[500] flex justify-center pointer-events-none">
           <div className="pointer-events-auto max-w-lg w-full flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-2xl bg-[#131924]/95 backdrop-blur-md border border-blue-500/45 shadow-2xl">
             <div className="flex items-center gap-2.5 min-w-0">
               <span
@@ -1534,10 +1904,7 @@ function CampusRoadMapInner({
                     <span className="text-amber-300">{t.mapPausedRecenter}</span>
                   ) : (
                     <span className="text-blue-300">
-                      {t.liveNavModeLabel(
-                        travelMode,
-                        autoRotate && userLocation?.heading != null
-                      )}
+                      {t.liveNavModeLabel(travelMode, false)}
                     </span>
                   )}
                 </div>
@@ -1577,49 +1944,21 @@ function CampusRoadMapInner({
                 <span className="tabular-nums whitespace-nowrap">{gpsSignal.label}</span>
               </span>
 
-              <button
-                type="button"
-                onClick={() => {
-                  const nextRotate = !autoRotate;
-                  setAutoRotate(nextRotate);
-                  if (!nextRotate && map) {
-                    currentMapHeadingRef.current = 0;
-                    setMapHeading(0);
-                    map.moveCamera({ heading: 0 });
-                  }
-                }}
-                aria-pressed={autoRotate}
-                aria-label={autoRotate ? t.northUpAria : t.headingUpAria}
-                title={autoRotate ? t.headingUpOnTitle : t.northUpModeTitle}
-                className={`min-w-[36px] min-h-[36px] rounded-xl flex items-center justify-center border transition-colors ${
-                  autoRotate
-                    ? 'bg-blue-500/20 border-blue-400/45 text-blue-200'
-                    : 'bg-slate-800/90 border-slate-700 text-slate-300'
-                }`}
-              >
-                <Compass className="w-4 h-4" />
-              </button>
-
               {routeEnabled && routeOrigin && (
                 <button
                   type="button"
                   onClick={() => {
                     setFollowUser(true);
+                    const map = mapRef.current;
                     if (map && userLocation) {
-                      const nextHeading =
-                        autoRotate && userLocation.heading != null
-                          ? userLocation.heading
-                          : 0;
-                      currentMapHeadingRef.current = nextHeading;
-                      setMapHeading(nextHeading);
-                      map.moveCamera({
-                        center: { lat: userLocation.lat, lng: userLocation.lng },
-                        zoom: Math.max(
-                          map.getZoom() ?? 0,
+                      map.setView(
+                        [userLocation.lat, userLocation.lng],
+                        Math.max(
+                          map.getZoom(),
                           travelMode === 'WALKING' ? NAV_WALK_ZOOM : NAV_DRIVE_ZOOM
                         ),
-                        heading: nextHeading,
-                      });
+                        { animate: true }
+                      );
                     } else {
                       setRouteFitTrigger((n) => n + 2);
                     }
@@ -1638,7 +1977,7 @@ function CampusRoadMapInner({
 
       {/* Standard Map Mode: Top Map Search & Utility Overlay */}
       {!navigating && (
-        <div className="absolute top-3 left-3 right-3 z-20 flex flex-col gap-2 pointer-events-none">
+        <div className="absolute top-3 left-3 right-3 z-[450] flex flex-col gap-2 pointer-events-none">
           {isPickingLocation ? (
             <div className="pointer-events-auto flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-[#131924]/95 backdrop-blur-md border border-sky-400/50 shadow-xl">
               <div className="flex items-center gap-3 min-w-0">
@@ -1665,569 +2004,392 @@ function CampusRoadMapInner({
               )}
             </div>
           ) : (
-          <div className="flex flex-col gap-2 max-w-md w-full">
-            <div className="flex items-center gap-2 w-full">
-              <div className="pointer-events-auto relative flex-1">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="search"
-                  value={mapSearch}
-                  onChange={(e) => setMapSearch(e.target.value)}
-                  placeholder={t.mapSearchPlaceholder}
-                  aria-label={t.mapSearchAria}
-                  className="w-full h-11 pl-10 pr-9 rounded-xl bg-[#131924]/95 backdrop-blur-md border border-slate-700/80 text-sm text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-sky-400 shadow-lg"
-                />
-                {mapSearch && (
-                  <button
-                    type="button"
-                    onClick={() => setMapSearch('')}
-                    aria-label={t.clearMapSearchAria}
-                    className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-400 hover:text-slate-200"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                )}
+            <div className="flex flex-col gap-2 max-w-md w-full">
+              <div className="flex items-center gap-2 w-full">
+                <div className="pointer-events-auto relative flex-1">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="search"
+                    value={mapSearch}
+                    onChange={(e) => setMapSearch(e.target.value)}
+                    placeholder={t.mapSearchPlaceholder}
+                    aria-label={t.mapSearchAria}
+                    className="w-full h-11 pl-10 pr-9 rounded-xl bg-[#131924]/95 backdrop-blur-md border border-slate-700/80 text-sm text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-sky-400 shadow-lg"
+                  />
+                  {mapSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setMapSearch('')}
+                      aria-label={t.clearMapSearchAria}
+                      className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-400 hover:text-slate-200"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
 
-                {mapSearch.trim() !== '' && (
-                  <div className="absolute left-0 right-0 top-12 rounded-2xl bg-[#131924]/95 backdrop-blur-md border border-slate-700/80 shadow-2xl overflow-hidden max-h-60 overflow-y-auto z-30">
-                    {searchMatches.length === 0 ? (
-                      <div className="px-4 py-3 text-xs text-slate-400">
-                        {t.noMapMatches(mapSearch)}
-                      </div>
-                    ) : (
-                      searchMatches.map((match) => {
-                        const matchHasGps = hasValidGps(match.gps);
-                        return (
-                          <button
-                            key={match.id}
-                            type="button"
-                            onClick={() => {
-                              onSelectPoint(match.id);
-                              if (matchHasGps) {
-                                centerOnGpsPoint(match, DETAIL_ZOOM);
-                                setInfoWindowPointId(match.id);
-                              } else {
-                                setInfoWindowPointId(null);
-                              }
-                              setMapSearch('');
-                            }}
-                            className="w-full min-h-[48px] px-3.5 py-2.5 flex items-center gap-3 hover:bg-slate-800/80 border-b border-slate-800/70 last:border-b-0 text-left transition-colors"
-                          >
-                            <span
-                              className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-mono font-semibold shrink-0"
-                              style={{
-                                backgroundColor: match.color,
-                                color: getMarkerTextColor(match.color),
+                  {mapSearch.trim() !== '' && (
+                    <div className="absolute left-0 right-0 top-12 rounded-2xl bg-[#131924]/95 backdrop-blur-md border border-slate-700/80 shadow-2xl overflow-hidden max-h-60 overflow-y-auto z-[600]">
+                      {searchMatches.length === 0 ? (
+                        <div className="px-4 py-3 text-xs text-slate-400">
+                          {t.noMapMatches(mapSearch)}
+                        </div>
+                      ) : (
+                        searchMatches.map((match) => {
+                          const matchHasGps = hasValidGps(match.gps);
+                          return (
+                            <button
+                              key={match.id}
+                              type="button"
+                              onClick={() => {
+                                onSelectPoint(match.id);
+                                if (matchHasGps) {
+                                  centerOnGpsPoint(match, DETAIL_ZOOM);
+                                  setInfoWindowPointId(match.id);
+                                } else {
+                                  setInfoWindowPointId(null);
+                                }
+                                setMapSearch('');
                               }}
+                              className="w-full min-h-[48px] px-3.5 py-2.5 flex items-center gap-3 hover:bg-slate-800/80 border-b border-slate-800/70 last:border-b-0 text-left transition-colors"
                             >
-                              {match.number}
-                            </span>
-                            <div className="min-w-0 flex-1">
-                              <div className="text-sm font-medium text-slate-100 truncate">
-                                {match.name}
+                              <span
+                                className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-mono font-semibold shrink-0"
+                                style={{
+                                  backgroundColor: match.color,
+                                  color: getMarkerTextColor(match.color),
+                                }}
+                              >
+                                {match.number}
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <div className="text-sm font-medium text-slate-100 truncate">
+                                  {match.name}
+                                </div>
+                                <div className="text-xs text-slate-400 truncate">
+                                  {translateCategory(match.category, language)} ·{' '}
+                                  <span
+                                    className={
+                                      matchHasGps ? 'text-emerald-400' : 'text-amber-300'
+                                    }
+                                  >
+                                    {matchHasGps ? t.gpsAvailable : t.gpsPending}
+                                  </span>
+                                </div>
                               </div>
-                              <div className="text-xs text-slate-400 truncate">
-                                {translateCategory(match.category, language)} ·{' '}
-                                <span
-                                  className={
-                                    matchHasGps ? 'text-emerald-400' : 'text-amber-300'
-                                  }
-                                >
-                                  {matchHasGps ? t.gpsAvailable : t.gpsPending}
-                                </span>
-                              </div>
-                            </div>
-                            <LocateFixed className="w-4 h-4 text-sky-400 shrink-0" />
-                          </button>
-                        );
-                      })
-                    )}
-                  </div>
-                )}
-              </div>
+                              <LocateFixed className="w-4 h-4 text-sky-400 shrink-0" />
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  )}
+                </div>
 
-              <button
-                type="button"
-                onClick={() => setShowAllLabels((prev) => !prev)}
-                aria-pressed={showAllLabels}
-                title={showAllLabels ? t.hideMarkerNamesTitle : t.showAllMarkerNamesTitle}
-                className={`pointer-events-auto min-h-[44px] px-3 rounded-xl backdrop-blur-md border text-xs font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-lg transition-colors ${
-                  showAllLabels
-                    ? 'bg-sky-500 text-slate-950 border-sky-400'
-                    : 'bg-[#131924]/95 text-slate-200 border-slate-700/80 hover:bg-slate-800'
-                }`}
-              >
-                <Tag className="w-4 h-4" />
-                <span>{t.labelsButton}</span>
-              </button>
-            </div>
-
-            {/* Pending GPS Helper Strip (when some duty points don't have saved Lat/Lng yet) */}
-            {pendingGpsPoints.length > 0 && (
-              <div className="pointer-events-auto rounded-xl bg-[#131924]/92 backdrop-blur-md border border-slate-700/80 shadow-lg overflow-hidden">
                 <button
                   type="button"
-                  onClick={() => setShowPendingTray((prev) => !prev)}
-                  className="w-full px-3 py-2 flex items-center justify-between gap-2 text-xs text-left hover:bg-slate-800/60 transition-colors"
-                >
-                  <span className="flex items-center gap-2 min-w-0">
-                    <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
-                    <span className="text-slate-200 font-medium truncate">
-                      {t.pendingGpsBanner(pendingGpsPoints.length)}
-                    </span>
-                  </span>
-                  <span className="flex items-center gap-1 text-sky-400 font-semibold shrink-0">
-                    <span>{showPendingTray ? t.hide : t.assign}</span>
-                    {showPendingTray ? (
-                      <ChevronUp className="w-3.5 h-3.5" />
-                    ) : (
-                      <ChevronDown className="w-3.5 h-3.5" />
-                    )}
-                  </span>
-                </button>
-
-                {showPendingTray && (
-                  <div className="px-3 pb-2.5 pt-1 border-t border-slate-800/80 flex flex-wrap gap-1.5 max-h-36 overflow-y-auto">
-                    {pendingGpsPoints.map((pt) => (
-                      <button
-                        key={pt.id}
-                        type="button"
-                        onClick={() => {
-                          setShowPendingTray(false);
-                          onSelectPoint(pt.id);
-                          setInfoWindowPointId(null);
-                        }}
-                        className="px-2.5 py-1.5 rounded-lg bg-[#0B0F17] hover:bg-slate-800 border border-slate-700/80 text-[11px] font-medium text-slate-200 flex items-center gap-1.5 transition-colors"
-                      >
-                        <span
-                          className="w-4 h-4 rounded-full flex items-center justify-center font-mono text-[10px] font-bold shrink-0"
-                          style={{
-                            backgroundColor: pt.color,
-                            color: getMarkerTextColor(pt.color),
-                          }}
-                        >
-                          {pt.number}
-                        </span>
-                        <span className="truncate max-w-[120px]">{pt.name}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Live User GPS Status & Accuracy Pill */}
-            <div className="pointer-events-auto flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#131924]/92 backdrop-blur-md border border-slate-700/80 shadow-lg text-xs">
-              <div className="flex items-center gap-2 min-w-0">
-                {gpsStatus === 'locating' && (
-                  <Loader2 className="w-3.5 h-3.5 text-blue-400 animate-spin shrink-0" />
-                )}
-                {gpsStatus === 'active' && (
-                  <span className="relative flex h-2.5 w-2.5 shrink-0">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75" />
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-blue-500" />
-                  </span>
-                )}
-                {gpsStatus === 'error' && (
-                  <AlertTriangle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                )}
-                <span
-                  className={`font-medium truncate tabular-nums ${
-                    gpsStatus === 'active'
-                      ? 'text-blue-200'
-                      : gpsStatus === 'error'
-                        ? 'text-rose-200'
-                        : 'text-slate-200'
+                  onClick={() => setShowAllLabels((prev) => !prev)}
+                  aria-pressed={showAllLabels}
+                  title={showAllLabels ? t.hideMarkerNamesTitle : t.showAllMarkerNamesTitle}
+                  className={`pointer-events-auto min-h-[44px] px-3 rounded-xl backdrop-blur-md border text-xs font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-lg transition-colors ${
+                    showAllLabels
+                      ? 'bg-sky-500 text-slate-950 border-sky-400'
+                      : 'bg-[#131924]/95 text-slate-200 border-slate-700/80 hover:bg-slate-800'
                   }`}
                 >
-                  {gpsStatusLabel}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2.5 shrink-0">
-                {!routePanelOpen && dutyPoints.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleOpenRoutePlanner}
-                    className="text-[11px] font-semibold text-blue-300 hover:text-blue-200 flex items-center gap-1 whitespace-nowrap"
-                  >
-                    <RouteIcon className="w-3.5 h-3.5" />
-                    <span>{t.routeButton}</span>
-                  </button>
-                )}
-
-                {gpsStatus === 'active' && userLocation ? (
-                  <button
-                    type="button"
-                    onClick={handleLocateUser}
-                    className="text-[11px] font-semibold text-sky-400 hover:text-sky-300 whitespace-nowrap"
-                  >
-                    {t.centerButton}
-                  </button>
-                ) : gpsStatus === 'error' ? (
-                  <button
-                    type="button"
-                    onClick={handleLocateUser}
-                    className="text-[11px] font-semibold text-sky-400 hover:text-sky-300 whitespace-nowrap"
-                  >
-                    {t.retryGps}
-                  </button>
-                ) : null}
-              </div>
-            </div>
-
-            {/* Route Navigation Panel */}
-            {routePanelOpen && (
-              <div className="pointer-events-auto rounded-2xl bg-[#131924]/95 backdrop-blur-md border border-blue-500/40 p-3 shadow-2xl space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <div className="w-6 h-6 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center shrink-0">
-                      <RouteIcon className="w-3.5 h-3.5" />
-                    </div>
-                    <span className="text-xs font-semibold text-white truncate">
-                      {t.routeFromLiveGps}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleClearRoute}
-                    aria-label={t.closeRouteNavAria}
-                    className="min-w-[32px] min-h-[32px] -mr-1 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-
-                {/* Destination Duty Point Selector + Show Route Trigger */}
-                <div className="flex items-center gap-2">
-                  <select
-                    aria-label={t.selectDestinationAria}
-                    value={routeDestId ?? ''}
-                    onChange={(e) => {
-                      const nextId = e.target.value;
-                      setRouteDestId(nextId);
-                      onSelectPoint(nextId);
-                      if (routeEnabled) {
-                        handleShowRouteToPoint(nextId);
-                      } else {
-                        setRouteErrorState(null);
-                      }
-                    }}
-                    className="flex-1 min-w-0 h-10 px-2.5 rounded-xl bg-[#0B0F17] border border-slate-700/90 text-xs text-slate-100 focus:outline-none focus:border-blue-400"
-                  >
-                    {dutyPoints.map((pt) => (
-                      <option key={pt.id} value={pt.id}>
-                        #{pt.number} {pt.name}
-                        {hasValidGps(pt.gps) ? '' : ` (${t.gpsPending})`}
-                      </option>
-                    ))}
-                  </select>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (routeDestId) {
-                        handleShowRouteToPoint(routeDestId);
-                      }
-                    }}
-                    className="min-h-[40px] px-3 rounded-xl bg-blue-500 hover:bg-blue-400 text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
-                  >
-                    {t.showRoute}
-                  </button>
-                </div>
-
-                {/* Walking / Driving Travel Mode Selector */}
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTravelMode('WALKING');
-                      if (routeDestId && routeEnabled) {
-                        handleShowRouteToPoint(routeDestId, 'WALKING');
-                      }
-                    }}
-                    aria-pressed={travelMode === 'WALKING'}
-                    className={`min-h-[38px] px-3 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 border transition-colors ${
-                      travelMode === 'WALKING'
-                        ? 'bg-blue-500/20 border-blue-400 text-blue-200'
-                        : 'bg-[#0B0F17] border-slate-800 text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    <Footprints className="w-3.5 h-3.5" />
-                    <span>{t.walking}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTravelMode('DRIVING');
-                      if (routeDestId && routeEnabled) {
-                        handleShowRouteToPoint(routeDestId, 'DRIVING');
-                      }
-                    }}
-                    aria-pressed={travelMode === 'DRIVING'}
-                    className={`min-h-[38px] px-3 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 border transition-colors ${
-                      travelMode === 'DRIVING'
-                        ? 'bg-blue-500/20 border-blue-400 text-blue-200'
-                        : 'bg-[#0B0F17] border-slate-800 text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    <Car className="w-3.5 h-3.5" />
-                    <span>{t.driving}</span>
-                  </button>
-                </div>
-
-                {/* Route Status, Distance, Duration & Errors */}
-                {routeLoading && (
-                  <div className="flex items-center gap-2 text-xs text-blue-200 pt-0.5">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-400 shrink-0" />
-                    <span>{t.calculatingRoute(travelMode)}</span>
-                  </div>
-                )}
-
-                {!routeLoading && routeEnabled && !routeOrigin && !routeError && (
-                  <div className="flex items-center gap-2 text-xs text-slate-300 pt-0.5">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-400 shrink-0" />
-                    <span>{t.waitingForLiveGps}</span>
-                  </div>
-                )}
-
-                {!routeLoading && routeSummary && !routeError && (
-                  <div className="pt-2 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div className="flex items-center gap-2 tabular-nums">
-                      <span className="inline-block w-3 h-1 rounded-full bg-blue-500" />
-                      <span className="font-semibold text-white">
-                        {formatRouteDistance(routeSummary.distanceMeters, language)}
-                      </span>
-                      <span aria-hidden="true" className="text-slate-600">·</span>
-                      <span className="font-semibold text-blue-300">
-                        {formatRouteDuration(routeSummary.durationMillis, language)}
-                      </span>
-                    </div>
-                    <span className="text-[11px] text-slate-400">
-                      {t.autoUpdatesOnMovement}
-                    </span>
-                  </div>
-                )}
-
-                {routeError && (
-                  <p
-                    role="status"
-                    className="text-[11px] leading-relaxed px-2.5 py-2 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-200"
-                  >
-                    {routeError}
-                  </p>
-                )}
-              </div>
-            )}
-
-            {/* Geolocation Error Details Toast */}
-            {geoNotice && (
-              <div
-                role="status"
-                className="pointer-events-auto px-3 py-2.5 rounded-xl bg-[#131924]/95 border border-rose-500/45 text-rose-200 text-xs flex items-start justify-between gap-2 shadow-xl"
-              >
-                <div className="flex items-start gap-2 min-w-0">
-                  <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-                  <p className="leading-relaxed">{geoNotice}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setGeoNoticeDismissed(true)}
-                  aria-label={t.dismissLocationNoticeAria}
-                  className="min-w-[28px] min-h-[28px] flex items-center justify-center text-rose-300 hover:text-white shrink-0"
-                >
-                  <X className="w-3.5 h-3.5" />
+                  <Tag className="w-4 h-4" />
+                  <span>{t.labelsButton}</span>
                 </button>
               </div>
-            )}
-          </div>
-        )}
+
+              {/* Pending GPS Helper Strip */}
+              {pendingGpsPoints.length > 0 && (
+                <div className="pointer-events-auto rounded-xl bg-[#131924]/92 backdrop-blur-md border border-slate-700/80 shadow-lg overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setShowPendingTray((prev) => !prev)}
+                    className="w-full px-3 py-2 flex items-center justify-between gap-2 text-xs text-left hover:bg-slate-800/60 transition-colors"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
+                      <span className="text-slate-200 font-medium truncate">
+                        {t.pendingGpsBanner(pendingGpsPoints.length)}
+                      </span>
+                    </span>
+                    <span className="flex items-center gap-1 text-sky-400 font-semibold shrink-0">
+                      <span>{showPendingTray ? t.hide : t.assign}</span>
+                      {showPendingTray ? (
+                        <ChevronUp className="w-3.5 h-3.5" />
+                      ) : (
+                        <ChevronDown className="w-3.5 h-3.5" />
+                      )}
+                    </span>
+                  </button>
+
+                  {showPendingTray && (
+                    <div className="px-3 pb-2.5 pt-1 border-t border-slate-800/80 flex flex-wrap gap-1.5 max-h-36 overflow-y-auto">
+                      {pendingGpsPoints.map((pt) => (
+                        <button
+                          key={pt.id}
+                          type="button"
+                          onClick={() => {
+                            setShowPendingTray(false);
+                            onSelectPoint(pt.id);
+                            setInfoWindowPointId(null);
+                          }}
+                          className="px-2.5 py-1.5 rounded-lg bg-[#0B0F17] hover:bg-slate-800 border border-slate-700/80 text-[11px] font-medium text-slate-200 flex items-center gap-1.5 transition-colors"
+                        >
+                          <span
+                            className="w-4 h-4 rounded-full flex items-center justify-center font-mono text-[10px] font-bold shrink-0"
+                            style={{
+                              backgroundColor: pt.color,
+                              color: getMarkerTextColor(pt.color),
+                            }}
+                          >
+                            {pt.number}
+                          </span>
+                          <span className="truncate max-w-[120px]">{pt.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Live User GPS Status & Accuracy Pill */}
+              <div className="pointer-events-auto flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#131924]/92 backdrop-blur-md border border-slate-700/80 shadow-lg text-xs">
+                <div className="flex items-center gap-2 min-w-0">
+                  {gpsStatus === 'locating' && (
+                    <Loader2 className="w-3.5 h-3.5 text-blue-400 animate-spin shrink-0" />
+                  )}
+                  {gpsStatus === 'active' && (
+                    <span className="relative flex h-2.5 w-2.5 shrink-0">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75" />
+                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-blue-500" />
+                    </span>
+                  )}
+                  {gpsStatus === 'error' && (
+                    <AlertTriangle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                  )}
+                  <span
+                    className={`font-medium truncate tabular-nums ${
+                      gpsStatus === 'active'
+                        ? 'text-blue-200'
+                        : gpsStatus === 'error'
+                          ? 'text-rose-200'
+                          : 'text-slate-200'
+                    }`}
+                  >
+                    {gpsStatusLabel}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2.5 shrink-0">
+                  {!routePanelOpen && dutyPoints.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleOpenRoutePlanner}
+                      className="text-[11px] font-semibold text-blue-300 hover:text-blue-200 flex items-center gap-1 whitespace-nowrap"
+                    >
+                      <RouteIcon className="w-3.5 h-3.5" />
+                      <span>{t.routeButton}</span>
+                    </button>
+                  )}
+
+                  {gpsStatus === 'active' && userLocation ? (
+                    <button
+                      type="button"
+                      onClick={handleLocateUser}
+                      className="text-[11px] font-semibold text-sky-400 hover:text-sky-300 whitespace-nowrap"
+                    >
+                      {t.centerButton}
+                    </button>
+                  ) : gpsStatus === 'error' ? (
+                    <button
+                      type="button"
+                      onClick={handleLocateUser}
+                      className="text-[11px] font-semibold text-sky-400 hover:text-sky-300 whitespace-nowrap"
+                    >
+                      {t.retryGps}
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+
+              {/* Route Navigation Panel */}
+              {routePanelOpen && (
+                <div className="pointer-events-auto rounded-2xl bg-[#131924]/95 backdrop-blur-md border border-blue-500/40 p-3 shadow-2xl space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="w-6 h-6 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center shrink-0">
+                        <RouteIcon className="w-3.5 h-3.5" />
+                      </div>
+                      <span className="text-xs font-semibold text-white truncate">
+                        {t.routeFromLiveGps}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleClearRoute}
+                      aria-label={t.closeRouteNavAria}
+                      className="min-w-[32px] min-h-[32px] -mr-1 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {/* Destination Duty Point Selector + Show Route Trigger */}
+                  <div className="flex items-center gap-2">
+                    <select
+                      aria-label={t.selectDestinationAria}
+                      value={routeDestId ?? ''}
+                      onChange={(e) => {
+                        const nextId = e.target.value;
+                        setRouteDestId(nextId);
+                        onSelectPoint(nextId);
+                        if (routeEnabled) {
+                          handleShowRouteToPoint(nextId);
+                        } else {
+                          setRouteErrorState(null);
+                        }
+                      }}
+                      className="flex-1 min-w-0 h-10 px-2.5 rounded-xl bg-[#0B0F17] border border-slate-700/90 text-xs text-slate-100 focus:outline-none focus:border-blue-400"
+                    >
+                      {dutyPoints.map((pt) => (
+                        <option key={pt.id} value={pt.id}>
+                          #{pt.number} {pt.name}
+                          {hasValidGps(pt.gps) ? '' : ` (${t.gpsPending})`}
+                        </option>
+                      ))}
+                    </select>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (routeDestId) {
+                          handleShowRouteToPoint(routeDestId);
+                        }
+                      }}
+                      className="min-h-[40px] px-3 rounded-xl bg-blue-500 hover:bg-blue-400 text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
+                    >
+                      {t.showRoute}
+                    </button>
+                  </div>
+
+                  {/* Walking / Driving Travel Mode Selector */}
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTravelMode('WALKING');
+                        if (routeDestId && routeEnabled) {
+                          handleShowRouteToPoint(routeDestId, 'WALKING');
+                        }
+                      }}
+                      aria-pressed={travelMode === 'WALKING'}
+                      className={`min-h-[38px] px-3 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 border transition-colors ${
+                        travelMode === 'WALKING'
+                          ? 'bg-blue-500/20 border-blue-400 text-blue-200'
+                          : 'bg-[#0B0F17] border-slate-800 text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      <Footprints className="w-3.5 h-3.5" />
+                      <span>{t.walking}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTravelMode('DRIVING');
+                        if (routeDestId && routeEnabled) {
+                          handleShowRouteToPoint(routeDestId, 'DRIVING');
+                        }
+                      }}
+                      aria-pressed={travelMode === 'DRIVING'}
+                      className={`min-h-[38px] px-3 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 border transition-colors ${
+                        travelMode === 'DRIVING'
+                          ? 'bg-blue-500/20 border-blue-400 text-blue-200'
+                          : 'bg-[#0B0F17] border-slate-800 text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      <Car className="w-3.5 h-3.5" />
+                      <span>{t.driving}</span>
+                    </button>
+                  </div>
+
+                  {/* Route Status, Distance, Duration & Errors */}
+                  {routeLoading && (
+                    <div className="flex items-center gap-2 text-xs text-blue-200 pt-0.5">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-400 shrink-0" />
+                      <span>{t.calculatingRoute(travelMode)}</span>
+                    </div>
+                  )}
+
+                  {!routeLoading && routeEnabled && !routeOrigin && !routeError && (
+                    <div className="flex items-center gap-2 text-xs text-slate-300 pt-0.5">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-400 shrink-0" />
+                      <span>{t.waitingForLiveGps}</span>
+                    </div>
+                  )}
+
+                  {!routeLoading && routeSummary && !routeError && (
+                    <div className="pt-2 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-2 tabular-nums">
+                        <span className="inline-block w-3 h-1 rounded-full bg-blue-500" />
+                        <span className="font-semibold text-white">
+                          {formatRouteDistance(routeSummary.distanceMeters, language)}
+                        </span>
+                        <span aria-hidden="true" className="text-slate-600">·</span>
+                        <span className="font-semibold text-blue-300">
+                          {formatRouteDuration(routeSummary.durationMillis, language)}
+                        </span>
+                      </div>
+                      <span className="text-[11px] text-slate-400">
+                        {t.autoUpdatesOnMovement}
+                      </span>
+                    </div>
+                  )}
+
+                  {routeError && (
+                    <p
+                      role="status"
+                      className="text-[11px] leading-relaxed px-2.5 py-2 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-200"
+                    >
+                      {routeError}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* Geolocation Error Details Toast */}
+              {geoNotice && (
+                <div
+                  role="status"
+                  className="pointer-events-auto px-3 py-2.5 rounded-xl bg-[#131924]/95 border border-rose-500/45 text-rose-200 text-xs flex items-start justify-between gap-2 shadow-xl"
+                >
+                  <div className="flex items-start gap-2 min-w-0">
+                    <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                    <p className="leading-relaxed">{geoNotice}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setGeoNoticeDismissed(true)}
+                    aria-label={t.dismissLocationNoticeAria}
+                    className="min-w-[28px] min-h-[28px] flex items-center justify-center text-rose-300 hover:text-white shrink-0"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
-      {/* Google Maps Standard Road Map */}
-      <GoogleMap
-        id={CAMPUS_MAP_ID}
-        mapId="DEMO_MAP_ID"
-        mapTypeId="roadmap"
-        colorScheme={ColorScheme.DARK}
-        defaultCenter={initialCamera.center}
-        defaultZoom={initialCamera.zoom}
-        gestureHandling="greedy"
-        disableDefaultUI={true}
-        clickableIcons={false}
-        internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
-        onZoomChanged={handleZoomChanged}
-        onHeadingChanged={handleHeadingChanged}
-        onDragstart={handleMapDragStart}
-        onClick={handleMapClick}
-        style={{ width: '100%', height: '100%' }}
-        className="w-full h-full"
-      >
-        {/* Duty Point Markers (automatically updated whenever saved GPS coordinates change) */}
-        {gpsPoints.map((point, index) => {
-          const isRouteDest = navigating && routeDestId === point.id;
-          const isSelected = navigating ? isRouteDest : point.id === selectedPointId;
-          const isSearchHighlighted =
-            !navigating && mapSearch.trim() !== '' && matchingIds.has(point.id);
-          const isDimmed = navigating
-            ? !isRouteDest
-            : mapSearch.trim() !== '' && !matchingIds.has(point.id);
-          const zIndex = isSelected ? 1000 : isSearchHighlighted ? 900 : 100 + index;
-
-          return (
-            <DutyPointMarker
-              key={point.id}
-              point={point}
-              isSelected={isSelected}
-              isSearchHighlighted={isSearchHighlighted}
-              isDimmed={isDimmed}
-              showLabel={navigating ? isRouteDest : showAllLabels}
-              zIndex={zIndex}
-              onRegisterMarker={registerMarker}
-              onMarkerClick={handleDutyMarkerClick}
-            />
-          );
-        })}
-
-        {/* Live Route Polyline Overlay (Routes API) */}
-        <CampusRouteOverlay
-          active={
-            routeEnabled &&
-            routeDestPoint != null &&
-            hasValidGps(routeDestPoint.gps) &&
-            routeOrigin != null
-          }
-          isNavigating={navigating}
-          hasArrived={hasArrived}
-          remainingPath={liveRemainingPath}
-          originLat={routeOrigin?.lat ?? null}
-          originLng={routeOrigin?.lng ?? null}
-          destLat={routeDestPoint?.gps?.lat ?? null}
-          destLng={routeDestPoint?.gps?.lng ?? null}
-          travelMode={travelMode}
-          fitTrigger={routeFitTrigger}
-          onLoadingChange={setRouteLoading}
-          onRouteResult={handleRouteResult}
-        />
-
-        {/* User Current GPS Location Marker */}
-        {userLocation && (
-          <UserLocationMarker
-            location={userLocation}
-            mapHeading={mapHeading}
-            navigating={navigating}
-            onClick={(marker) => {
-              setUserMarkerAnchor(marker);
-              setUserInfoOpen(true);
-              setInfoWindowPointId(null);
-            }}
-          />
-        )}
-
-        {/* Existing Draft GPS Preview Pin while picking a new position */}
-        {isPickingLocation && hasValidGps(pickedGps) && (
-          <AdvancedMarker
-            position={{ lat: pickedGps!.lat!, lng: pickedGps!.lng! }}
-            zIndex={1900}
-            title={t.currentSavedCoordsTitle}
-          >
-            <div className="flex flex-col items-center pointer-events-none">
-              <div className="px-2 py-0.5 mb-1 rounded bg-sky-400 text-slate-950 text-[10px] font-semibold whitespace-nowrap shadow-lg">
-                {t.currentSavedGpsPin}
-              </div>
-              <div className="w-8 h-8 rounded-full bg-sky-400 text-slate-950 flex items-center justify-center ring-3 ring-white shadow-xl">
-                <Crosshair className="w-4 h-4" />
-              </div>
-            </div>
-          </AdvancedMarker>
-        )}
-
-        {/* Duty Point InfoWindow Popup anchored directly to clicked marker */}
-        {infoWindowPoint && infoWindowAnchor && !isPickingLocation && !navigating && (
-          <InfoWindow
-            anchor={infoWindowAnchor}
-            pixelOffset={[0, -6]}
-            maxWidth={270}
-            onCloseClick={() => setInfoWindowPointId(null)}
-          >
-            <div className="bg-[#131924] text-slate-100 rounded-lg p-2.5 min-w-[205px] space-y-1.5">
-              <div className="flex items-center gap-2">
-                <span
-                  className="w-6 h-6 rounded-md flex items-center justify-center font-mono font-bold text-xs shrink-0"
-                  style={{
-                    backgroundColor: infoWindowPoint.color,
-                    color: getMarkerTextColor(infoWindowPoint.color),
-                  }}
-                >
-                  {infoWindowPoint.number}
-                </span>
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-white leading-tight truncate">
-                    {infoWindowPoint.name}
-                  </div>
-                  <div className="text-[11px] text-slate-400 truncate">
-                    {translateCategory(infoWindowPoint.category, language)} ·{' '}
-                    {translateStatus(infoWindowPoint.status, language)}
-                  </div>
-                </div>
-              </div>
-
-              <div className="text-[11px] text-slate-300">
-                {t.shiftLabel}{' '}
-                <span className="text-slate-100 font-medium">{infoWindowPoint.shift}</span>
-              </div>
-
-              {infoWindowPoint.notes && (
-                <p className="text-[11px] text-slate-300 leading-snug line-clamp-2">
-                  {infoWindowPoint.notes}
-                </p>
-              )}
-
-              <div className="pt-1 border-t border-slate-800 flex items-center justify-between gap-2 text-[10px] font-mono tabular-nums text-emerald-400">
-                <span>
-                  {infoWindowPoint.gps!.lat!.toFixed(5)}, {infoWindowPoint.gps!.lng!.toFixed(5)}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => onEditPoint(infoWindowPoint)}
-                  className="px-2 py-1 rounded bg-sky-500 text-slate-950 font-sans font-semibold text-[11px]"
-                >
-                  {t.edit}
-                </button>
-              </div>
-            </div>
-          </InfoWindow>
-        )}
-
-        {/* User Location InfoWindow */}
-        {userInfoOpen && userLocation && userMarkerAnchor && !navigating && (
-          <InfoWindow
-            anchor={userMarkerAnchor}
-            pixelOffset={[0, -4]}
-            maxWidth={250}
-            onCloseClick={() => setUserInfoOpen(false)}
-          >
-            <div className="bg-[#131924] text-slate-100 rounded-lg p-2.5 space-y-1">
-              <div className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-blue-500 border border-white shrink-0" />
-                <span className="text-xs font-bold text-blue-300">{t.yourLiveLocation}</span>
-              </div>
-              <div className="text-[11px] font-mono tabular-nums text-slate-200">
-                {t.latShort} {userLocation.lat.toFixed(6)} · {t.lngShort}{' '}
-                {userLocation.lng.toFixed(6)}
-              </div>
-              <div className="text-[10px] text-slate-400">
-                {t.gpsAccuracyLiveText(userLocation.accuracy)}
-              </div>
-            </div>
-          </InfoWindow>
-        )}
-      </GoogleMap>
+      {/* Leaflet OpenStreetMap Road Map Canvas */}
+      <div ref={mapContainerRef} className="w-full h-full z-0" />
 
       {/* Ergonomic Right-Side Map Controls: My Location / Recenter Button + Zoom Controls */}
       <div
-        className={`absolute right-3 z-20 flex flex-col items-end gap-2 transition-all duration-200 ${
+        className={`absolute right-3 z-[450] flex flex-col items-end gap-2 transition-all duration-200 ${
           navigating
             ? 'bottom-48 sm:bottom-44'
             : selectedPoint && !isPickingLocation
@@ -2294,11 +2456,6 @@ function CampusRoadMapInner({
                 type="button"
                 onClick={() => {
                   setFollowUser(false);
-                  if (map) {
-                    currentMapHeadingRef.current = 0;
-                    setMapHeading(0);
-                    map.moveCamera({ heading: 0 });
-                  }
                   setRouteFitTrigger((n) => Math.max(2, n + 1));
                 }}
                 aria-label={t.fitRouteAria}
@@ -2311,7 +2468,6 @@ function CampusRoadMapInner({
           ) : !navigating ? (
             <>
               <div className="w-6 h-px bg-slate-800 my-0.5" />
-
               <button
                 type="button"
                 onClick={fitAllGpsPoints}
@@ -2328,7 +2484,7 @@ function CampusRoadMapInner({
 
       {/* Full-Screen Navigation Mode: Clean Bottom Info Panel + Arrival Notification + Exit Navigation */}
       {navigating && (
-        <div className="absolute left-3 right-3 bottom-3 pb-safe z-30 flex justify-center pointer-events-none">
+        <div className="absolute left-3 right-3 bottom-3 pb-safe z-[500] flex justify-center pointer-events-none">
           <div
             className={`pointer-events-auto max-w-lg w-full rounded-2xl bg-[#131924]/95 backdrop-blur-md border p-3.5 shadow-2xl space-y-2.5 ${
               hasArrived ? 'border-emerald-400/70' : 'border-slate-700/85'
@@ -2485,7 +2641,7 @@ function CampusRoadMapInner({
 
       {/* Selected Duty Location Detail Card */}
       {selectedPoint && !isPickingLocation && !navigating && (
-        <div className="absolute left-3 right-3 sm:right-auto sm:w-[390px] bottom-3 z-30 rounded-2xl bg-[#131924]/95 backdrop-blur-md border border-slate-700/85 p-4 shadow-2xl">
+        <div className="absolute left-3 right-3 sm:right-auto sm:w-[390px] bottom-3 z-[500] rounded-2xl bg-[#131924]/95 backdrop-blur-md border border-slate-700/85 p-4 shadow-2xl">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <span
@@ -2645,62 +2801,5 @@ function CampusRoadMapInner({
         </div>
       )}
     </div>
-  );
-}
-
-export function CampusSatelliteMap(props: CampusSatelliteMapProps) {
-  const { t } = useLanguage();
-  const apiKey =
-    (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined)?.trim() ?? '';
-  const [apiLoadError, setApiLoadError] = useState(false);
-
-  if (!apiKey) {
-    return (
-      <div className="w-full h-full flex items-center justify-center bg-[#070B12] p-6">
-        <div className="max-w-md w-full rounded-2xl bg-[#131924] border border-slate-800 p-6 text-center space-y-3 shadow-2xl">
-          <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/35 text-amber-300 flex items-center justify-center mx-auto">
-            <MapPin className="w-6 h-6" />
-          </div>
-          <h2 className="text-base font-semibold text-white">
-            {t.mapsKeyMissingTitle}
-          </h2>
-          <p className="text-xs text-slate-300 leading-relaxed">
-            {t.mapsKeyMissingPrefix}{' '}
-            <code className="px-1.5 py-0.5 rounded bg-[#0B0F17] text-sky-300">
-              VITE_GOOGLE_MAPS_API_KEY
-            </code>{' '}
-            {t.mapsKeyMissingSuffix}
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  if (apiLoadError) {
-    return (
-      <div className="w-full h-full flex items-center justify-center bg-[#070B12] p-6">
-        <div className="max-w-md w-full rounded-2xl bg-[#131924] border border-rose-500/35 p-6 text-center space-y-3 shadow-2xl">
-          <div className="w-12 h-12 rounded-2xl bg-rose-500/15 text-rose-300 flex items-center justify-center mx-auto">
-            <AlertTriangle className="w-6 h-6" />
-          </div>
-          <h2 className="text-base font-semibold text-white">
-            {t.mapsLoadErrorTitle}
-          </h2>
-          <p className="text-xs text-slate-300 leading-relaxed">
-            {t.mapsLoadErrorBody}
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <APIProvider
-      apiKey={apiKey}
-      libraries={['marker', 'routes']}
-      onError={() => setApiLoadError(true)}
-    >
-      <CampusRoadMapInner {...props} />
-    </APIProvider>
   );
 }

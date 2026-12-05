@@ -48,16 +48,7 @@ export default function App() {
   const [editingPoint, setEditingPoint] = useState<DutyPoint | null>(null);
   const [isPickingLocation, setIsPickingLocation] = useState(false);
   const [pendingDraft, setPendingDraft] = useState<DutyPointInput | null>(null);
-  const [quotaExceeded, setQuotaExceeded] = useState(false);
   const [isNavigating, setIsNavigating] = useState(false);
-
-  useEffect(() => {
-    const handleQuotaExceeded = () => setQuotaExceeded(true);
-    window.addEventListener('gmp-quota-exceeded', handleQuotaExceeded);
-    return () => {
-      window.removeEventListener('gmp-quota-exceeded', handleQuotaExceeded);
-    };
-  }, []);
 
   useEffect(() => {
     if (!isNavigating) return;
@@ -241,23 +232,6 @@ export default function App() {
         isNavigating ? 'fixed inset-0 overscroll-none' : ''
       }`}
     >
-      {quotaExceeded && !isNavigating && (
-        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm shrink-0">
-          <span>
-            {t.quotaPrefix}{' '}
-            <a
-              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline font-semibold text-amber-950 hover:text-amber-800"
-            >
-              {t.quotaLink}
-            </a>{' '}
-            {t.quotaSuffix}
-          </span>
-        </div>
-      )}
-
       {/* Compact Top App Bar (hidden during Full-Screen Navigation Mode) */}
       {!isNavigating && (
         <header className="h-12 lg:h-14 shrink-0 px-3 sm:px-6 bg-[#131924]/95 backdrop-blur-md border-b border-slate-800/90 flex items-center justify-between gap-4 z-30">
