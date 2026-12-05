@@ -1,0 +1,482 @@
+import { useEffect, useState } from 'react';
+import { Home, List, Map as MapIcon, Plus } from 'lucide-react';
+import { CampusGuardLogo } from './components/CampusGuardLogo';
+import {
+  CampusSatelliteMap,
+  type PickedMapCoords,
+} from './components/CampusSatelliteMap';
+import { DutyPointDetailsView } from './components/DutyPointDetailsView';
+import { DutyPointModal } from './components/DutyPointModal';
+import { DutyPointsList } from './components/DutyPointsList';
+import { HomeView } from './components/HomeView';
+import { OfflineIndicator } from './components/OfflineIndicator';
+import { useLanguage } from './context/LanguageContext';
+import { useDutyPoints } from './hooks/useDutyPoints';
+import { type DutyPoint, type DutyPointInput, hasValidGps } from './types/duty';
+
+type PrimaryTab = 'home' | 'map' | 'list';
+type ActiveTab = PrimaryTab | 'details';
+
+export default function App() {
+  const { language, t } = useLanguage();
+  const {
+    dutyPoints,
+    totalCount,
+    maxCapacity,
+    canAddMore,
+    nextAvailableNumber,
+    suggestedColor,
+    addDutyPoint,
+    updateDutyPoint,
+    deleteDutyPoint,
+    resetToSampleData,
+    restoreDutyPoints,
+  } = useDutyPoints(language);
+
+  const [activeTab, setActiveTab] = useState<ActiveTab>('home');
+  const [detailsPointId, setDetailsPointId] = useState<string | null>(null);
+  const [detailsReturnTab, setDetailsReturnTab] = useState<PrimaryTab>('list');
+  const [selectedPointId, setSelectedPointId] = useState<string | null>(null);
+  const [focusRequest, setFocusRequest] = useState<{
+    pointId: string;
+    timestamp: number;
+  } | null>(null);
+  const [listSearchQuery, setListSearchQuery] = useState('');
+
+  // Modal & Map-Pick state
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingPoint, setEditingPoint] = useState<DutyPoint | null>(null);
+  const [isPickingLocation, setIsPickingLocation] = useState(false);
+  const [pendingDraft, setPendingDraft] = useState<DutyPointInput | null>(null);
+  const [quotaExceeded, setQuotaExceeded] = useState(false);
+  const [isNavigating, setIsNavigating] = useState(false);
+
+  useEffect(() => {
+    const handleQuotaExceeded = () => setQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', handleQuotaExceeded);
+    return () => {
+      window.removeEventListener('gmp-quota-exceeded', handleQuotaExceeded);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isNavigating) return;
+
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevBodyOverscroll = document.body.style.overscrollBehavior;
+
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+    document.body.style.overscrollBehavior = 'none';
+
+    return () => {
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+      document.body.style.overscrollBehavior = prevBodyOverscroll;
+    };
+  }, [isNavigating]);
+
+  const handleOpenMap = (focusPointId?: string) => {
+    setActiveTab('map');
+    if (focusPointId) {
+      setSelectedPointId(focusPointId);
+      setFocusRequest({ pointId: focusPointId, timestamp: Date.now() });
+    }
+  };
+
+  const handleOpenList = (initialSearch?: string) => {
+    if (typeof initialSearch === 'string') {
+      setListSearchQuery(initialSearch);
+    }
+    setActiveTab('list');
+  };
+
+  const handleOpenDetails = (pointId: string, fromTab?: PrimaryTab) => {
+    const returnTab: PrimaryTab =
+      fromTab ?? (activeTab === 'details' ? detailsReturnTab : activeTab);
+    setDetailsReturnTab(returnTab);
+    setDetailsPointId(pointId);
+    setActiveTab('details');
+  };
+
+  const handleBackFromDetails = () => {
+    setActiveTab(detailsReturnTab);
+  };
+
+  const handleShowInMap = (pointId: string) => {
+    handleOpenMap(pointId);
+  };
+
+  const handleStartAdd = () => {
+    if (!canAddMore) return;
+    setEditingPoint(null);
+    setPendingDraft(null);
+    setModalOpen(true);
+  };
+
+  const handleStartEdit = (point: DutyPoint) => {
+    setEditingPoint(point);
+    setPendingDraft(null);
+    setModalOpen(true);
+  };
+
+  const handleSavePoint = (data: DutyPointInput, editingId?: string) => {
+    if (editingId) {
+      const result = updateDutyPoint(editingId, data);
+      if (result.ok) {
+        setSelectedPointId(result.point.id);
+        if (hasValidGps(result.point.gps)) {
+          setFocusRequest({ pointId: result.point.id, timestamp: Date.now() });
+        }
+        setPendingDraft(null);
+      }
+      return result;
+    } else {
+      const result = addDutyPoint(data);
+      if (result.ok) {
+        setSelectedPointId(result.point.id);
+        if (hasValidGps(result.point.gps)) {
+          setFocusRequest({ pointId: result.point.id, timestamp: Date.now() });
+        }
+        setActiveTab('map');
+        setPendingDraft(null);
+      }
+      return result;
+    }
+  };
+
+  const handleRequestMapPick = (currentDraft: DutyPointInput) => {
+    setPendingDraft(currentDraft);
+    setModalOpen(false);
+    setIsPickingLocation(true);
+    setActiveTab('map');
+  };
+
+  const handleQuickPickGps = (point: DutyPoint) => {
+    setEditingPoint(point);
+    setPendingDraft({
+      number: point.number,
+      name: point.name,
+      category: point.category,
+      status: point.status,
+      color: point.color,
+      x: point.x,
+      y: point.y,
+      gps: point.gps ? { ...point.gps } : { lat: null, lng: null },
+      shift: point.shift,
+      notes: point.notes,
+      dayInstructions: point.dayInstructions ?? '',
+      nightInstructions: point.nightInstructions ?? '',
+    });
+    setModalOpen(false);
+    setIsPickingLocation(true);
+    setActiveTab('map');
+  };
+
+  const handlePickLocation = (coords: PickedMapCoords) => {
+    setPendingDraft((prev) =>
+      prev
+        ? { ...prev, gps: { lat: coords.lat, lng: coords.lng } }
+        : {
+            number: nextAvailableNumber ?? 1,
+            name: '',
+            category: 'Gate',
+            status: 'Active',
+            color: suggestedColor,
+            x: 50,
+            y: 50,
+            gps: { lat: coords.lat, lng: coords.lng },
+            shift: '24/7 Post',
+            notes: '',
+            dayInstructions: '',
+            nightInstructions: '',
+          }
+    );
+    setIsPickingLocation(false);
+    setModalOpen(true);
+  };
+
+  const handleCancelPicking = () => {
+    setIsPickingLocation(false);
+    setModalOpen(true);
+  };
+
+  const handleDeletePoint = (id: string) => {
+    deleteDutyPoint(id);
+    if (selectedPointId === id) {
+      setSelectedPointId(null);
+    }
+    if (detailsPointId === id) {
+      setDetailsPointId(null);
+      setActiveTab(detailsReturnTab);
+    }
+  };
+
+  const handleResetSamples = () => {
+    resetToSampleData();
+    setSelectedPointId(null);
+    setDetailsPointId(null);
+    if (activeTab === 'details') {
+      setActiveTab(detailsReturnTab);
+    }
+  };
+
+  const handleRestorePoints = (points: DutyPoint[]) => {
+    restoreDutyPoints(points);
+    setSelectedPointId(null);
+    setDetailsPointId(null);
+    if (activeTab === 'details') {
+      setActiveTab(detailsReturnTab);
+    }
+  };
+
+  const detailsPoint = detailsPointId
+    ? dutyPoints.find((p) => p.id === detailsPointId) ?? null
+    : null;
+
+  return (
+    <div
+      className={`h-[100dvh] w-full flex flex-col bg-[#0B0F17] text-slate-100 overflow-hidden ${
+        isNavigating ? 'fixed inset-0 overscroll-none' : ''
+      }`}
+    >
+      {quotaExceeded && !isNavigating && (
+        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm shrink-0">
+          <span>
+            {t.quotaPrefix}{' '}
+            <a
+              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline font-semibold text-amber-950 hover:text-amber-800"
+            >
+              {t.quotaLink}
+            </a>{' '}
+            {t.quotaSuffix}
+          </span>
+        </div>
+      )}
+
+      {/* Compact Top App Bar (hidden during Full-Screen Navigation Mode) */}
+      {!isNavigating && (
+        <header className="h-12 lg:h-14 shrink-0 px-3 sm:px-6 bg-[#131924]/95 backdrop-blur-md border-b border-slate-800/90 flex items-center justify-between gap-4 z-30">
+        {/* Zone 1: Brand Logo & Wordmark */}
+        <button
+          type="button"
+          onClick={() => setActiveTab('home')}
+          className="flex items-center gap-2 sm:gap-2.5 min-w-0 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded-lg"
+        >
+          <CampusGuardLogo size="sm" />
+          <span className="font-display font-bold text-[15px] sm:text-lg tracking-tight text-white truncate">
+            {t.appName}
+          </span>
+        </button>
+
+        {/* Zone 2: Desktop Navigation Tabs */}
+        <nav
+          aria-label={t.primaryNavAria}
+          className="hidden lg:flex items-center gap-6 text-sm font-medium"
+        >
+          <button
+            type="button"
+            onClick={() => setActiveTab('home')}
+            className={`py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+              activeTab === 'home'
+                ? 'border-sky-400 text-white'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            {t.navHome}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('map')}
+            className={`py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+              activeTab === 'map'
+                ? 'border-sky-400 text-white'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            {t.navCampusMap}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('list')}
+            className={`py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+              activeTab === 'list'
+                ? 'border-sky-400 text-white'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            {t.navDutyPoints(totalCount)}
+          </button>
+        </nav>
+
+        {/* Zone 3: Single Primary Action */}
+        <div className="flex items-center shrink-0">
+          <button
+            type="button"
+            onClick={handleStartAdd}
+            disabled={!canAddMore}
+            className="min-h-[38px] sm:min-h-[40px] px-3 sm:px-4 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-slate-950 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            <span>{t.addPoint}</span>
+          </button>
+        </div>
+      </header>
+      )}
+
+      {/* Main Content Stage */}
+      <main className="flex-1 min-h-0 relative overflow-hidden">
+        {activeTab === 'home' && (
+          <HomeView
+            dutyPoints={dutyPoints}
+            maxCapacity={maxCapacity}
+            canAddMore={canAddMore}
+            onOpenMap={handleOpenMap}
+            onOpenList={handleOpenList}
+            onOpenDetails={(id) => handleOpenDetails(id, 'home')}
+            onAddPoint={handleStartAdd}
+            onResetSampleData={handleResetSamples}
+            onRestorePoints={handleRestorePoints}
+          />
+        )}
+
+        {activeTab === 'map' && (
+          <div className="w-full h-full flex">
+            {/* Desktop Split-View Sidebar for Immediate Duty List Access (hidden during navigation) */}
+            {!isNavigating && (
+              <aside className="hidden lg:block w-[360px] xl:w-[400px] h-full shrink-0 border-r border-slate-800/90">
+                <DutyPointsList
+                  compact
+                  dutyPoints={dutyPoints}
+                  maxCapacity={maxCapacity}
+                  canAddMore={canAddMore}
+                  searchQuery={listSearchQuery}
+                  onSearchChange={setListSearchQuery}
+                  onSelectPoint={(id) => handleOpenDetails(id, 'map')}
+                  onEditPoint={handleStartEdit}
+                  onAddPoint={handleStartAdd}
+                />
+              </aside>
+            )}
+
+            {/* Main Interactive Google Road Map */}
+            <div className="flex-1 h-full min-w-0">
+              <CampusSatelliteMap
+                dutyPoints={dutyPoints}
+                selectedPointId={selectedPointId}
+                onSelectPoint={setSelectedPointId}
+                onEditPoint={handleStartEdit}
+                onQuickPickGps={handleQuickPickGps}
+                focusRequest={focusRequest}
+                isPickingLocation={isPickingLocation}
+                pickingLabel={
+                  pendingDraft?.name
+                    ? `#${pendingDraft.number} ${pendingDraft.name}`
+                    : `${t.dutyPointDefaultLabel} #${pendingDraft?.number ?? nextAvailableNumber ?? ''}`
+                }
+                pickedGps={pendingDraft?.gps ?? null}
+                onPickLocation={handlePickLocation}
+                onCancelPicking={handleCancelPicking}
+                isNavigating={isNavigating}
+                onNavigationModeChange={setIsNavigating}
+              />
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'list' && (
+          <DutyPointsList
+            dutyPoints={dutyPoints}
+            maxCapacity={maxCapacity}
+            canAddMore={canAddMore}
+            searchQuery={listSearchQuery}
+            onSearchChange={setListSearchQuery}
+            onSelectPoint={(id) => handleOpenDetails(id, 'list')}
+            onEditPoint={handleStartEdit}
+            onAddPoint={handleStartAdd}
+          />
+        )}
+
+        {activeTab === 'details' && detailsPoint && (
+          <DutyPointDetailsView
+            point={detailsPoint}
+            onBack={handleBackFromDetails}
+            onShowInMap={handleShowInMap}
+            onEditPoint={handleStartEdit}
+          />
+        )}
+      </main>
+
+      {/* Mobile Bottom Tab Bar (hidden during Full-Screen Navigation Mode) */}
+      {!isNavigating && (
+        <nav
+          aria-label={t.mobileNavAria}
+          className="lg:hidden h-14 pb-safe shrink-0 bg-[#131924]/95 backdrop-blur-md border-t border-slate-800/90 grid grid-cols-3 items-center z-30"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setIsPickingLocation(false);
+              setActiveTab('home');
+            }}
+            className={`h-full min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
+              activeTab === 'home' ? 'text-sky-400' : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Home className="w-5 h-5" />
+            <span className="text-[11px] font-medium tracking-tight">{t.navHome}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('map')}
+            className={`h-full min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
+              activeTab === 'map' ? 'text-sky-400' : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <MapIcon className="w-5 h-5" />
+            <span className="text-[11px] font-medium tracking-tight">{t.navCampusMap}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setIsPickingLocation(false);
+              setActiveTab('list');
+            }}
+            className={`h-full min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
+              activeTab === 'list' ? 'text-sky-400' : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <List className="w-5 h-5" />
+            <span className="text-[11px] font-medium tracking-tight">
+              {t.navPointsShort(totalCount)}
+            </span>
+          </button>
+        </nav>
+      )}
+
+      {/* Add / Edit Duty Point Modal */}
+      <DutyPointModal
+        isOpen={modalOpen}
+        editingPoint={editingPoint}
+        draftFromPicker={pendingDraft}
+        defaultNumber={nextAvailableNumber ?? maxCapacity}
+        defaultColor={suggestedColor}
+        onSave={handleSavePoint}
+        onDelete={handleDeletePoint}
+        onRequestMapPick={handleRequestMapPick}
+        onClose={() => {
+          setModalOpen(false);
+          setPendingDraft(null);
+        }}
+      />
+
+      {!isNavigating && <OfflineIndicator />}
+    </div>
+  );
+}

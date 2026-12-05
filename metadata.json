@@ -1,0 +1,6 @@
+{
+  "name": "CAMPUS GUARD",
+  "description": "Mobile-first campus security duty management app featuring an interactive satellite map, numbered duty markers, search, and duty point administration up to 76 locations.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
