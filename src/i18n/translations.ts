@@ -87,6 +87,9 @@ export const TRANSLATIONS = {
     navCampusMap: 'Campus Map',
     navDutyPoints: (count: number) => `Duty Points (${count})`,
     navPointsShort: (count: number) => `Points (${count})`,
+    navGuards: 'Guards',
+    navGuardsCount: (count: number) => `Guards (${count})`,
+    navGuardsShort: (count: number) => `Guards (${count})`,
     addPoint: 'Add Point',
     primaryNavAria: 'Primary navigation',
     mobileNavAria: 'Mobile bottom navigation',
@@ -158,6 +161,8 @@ export const TRANSLATIONS = {
     restoreDialogSummaryPrefix: 'Backup contains',
     restoreDialogPointsLabel: (count: number) =>
       `duty ${count === 1 ? 'point' : 'points'}`,
+    restoreDialogGuardsLabel: (count: number) =>
+      `and ${count} security guard${count === 1 ? '' : 's'}`,
     restoreDialogCurrentlySaved: (count: number) => `(currently ${count} saved).`,
     restoreDialogSafetyNote:
       'A backup of your current duty points will automatically be downloaded before restoring.',
@@ -407,6 +412,68 @@ export const TRANSLATIONS = {
     installIosStep2: 'Scroll down and tap "Add to Home Screen", then tap Add.',
     closeButton: 'Close',
     offlineBanner: 'Offline Mode — Saved Duty Points available; live Maps require internet.',
+
+    // Guards Directory
+    guardsTitle: 'GUARDS DIRECTORY',
+    guardsSubtitle: 'Campus security staff registry, contacts, and quick dialing',
+    guardsTotalCountBadge: (count: number) => `${count} Registered Guards`,
+    guardsWithPhoneBadge: (count: number) => `${count} With Mobile`,
+    searchGuardsPlaceholder: 'Search by guard name or phone...',
+    searchGuardsAria: 'Search guards by name or phone',
+    addGuardButton: 'Add Guard',
+    bulkAddButton: 'Bulk Add',
+    callButton: 'Call',
+    noPhoneLabel: 'No phone',
+    editGuardTooltip: 'Edit Guard',
+    deleteGuardTooltip: 'Delete Guard',
+    showingGuardsCount: (shown: number, total: number) => `Showing ${shown} of ${total} guards`,
+    noGuardsFoundTitle: 'No security guards found',
+    noGuardsFoundDesc: 'Try adjusting your search query or add a new security guard.',
+    clearSearchButton: 'Clear search',
+
+    // Add / Edit Guard Modal
+    addGuardModalTitle: 'Add Security Guard',
+    editGuardModalTitle: 'Edit Security Guard',
+    guardFullNameLabel: 'Full Name *',
+    guardFullNamePlaceholder: 'e.g. Suresh Kumar P',
+    guardPhoneLabel: 'Mobile Number (Optional)',
+    guardPhonePlaceholder: 'e.g. 9847123456',
+    guardBadgeLabel: 'Badge / ID Number (Optional)',
+    guardBadgePlaceholder: 'e.g. ACG-081',
+    saveGuardButton: 'Save Guard',
+    saveChangesButton: 'Save Changes',
+    guardNameRequiredError: 'Please enter the guard\'s full name.',
+
+    // Bulk Add Modal
+    bulkAddModalTitle: 'Bulk Add Security Guards',
+    bulkAddInstructions: 'Enter or paste multiple guard names, one name per line. Optional: you can include a phone number separated by a comma (e.g. "Suresh Kumar, 9847123456").',
+    bulkAddTextareaPlaceholder: 'Suresh Kumar P\nRajendran Pillai, 9447102938\nVijayan K\nRadhakrishnan M',
+    bulkAddDetectedCount: (count: number) => `${count} guard name${count === 1 ? '' : 's'} detected`,
+    bulkAddSubmitButton: (count: number) => `Add ${count} Guard${count === 1 ? '' : 's'}`,
+    bulkAddEmptyError: 'Please enter at least one guard name.',
+
+    // Delete Guard Modal
+    deleteGuardConfirmTitle: 'Remove Security Guard?',
+    deleteGuardConfirmMessage: (name: string) => `Are you sure you want to remove "${name}" from the guards directory? This action cannot be undone.`,
+    deleteGuardButton: 'Delete Guard',
+
+    // Guard Types & Breakdown
+    guardTypeLabel: 'Guard Type *',
+    guardTypeSelectPrompt: 'Select guard category (HR, DW, AGENCY)',
+    typeHRLabel: 'HR',
+    typeDWLabel: 'DW',
+    typeAGENCYLabel: 'AGENCY',
+    typeHRDescription: 'Permanent Staff',
+    typeDWDescription: 'Daily Wage',
+    typeAGENCYDescription: 'Security Agency',
+    filterAll: 'All',
+    categoryBreakdownTitle: 'Staff Category Distribution',
+    countHR: (count: number) => `HR: ${count}`,
+    countDW: (count: number) => `DW: ${count}`,
+    countAGENCY: (count: number) => `AGENCY: ${count}`,
+    countTotal: (count: number) => `Total: ${count}`,
+    addPhone: 'Add Phone',
+    bulkDefaultTypeLabel: 'Default Guard Type for Batch',
   },
 
   ml: {
@@ -420,6 +487,9 @@ export const TRANSLATIONS = {
     navCampusMap: 'ക്യാമ്പസ് മാപ്പ്',
     navDutyPoints: (count: number) => `ഡ്യൂട്ടി പോയിന്റുകൾ (${count})`,
     navPointsShort: (count: number) => `പോയിന്റുകൾ (${count})`,
+    navGuards: 'ഗാർഡുകൾ',
+    navGuardsCount: (count: number) => `ഗാർഡുകൾ (${count})`,
+    navGuardsShort: (count: number) => `ഗാർഡുകൾ (${count})`,
     addPoint: 'പോയിന്റ് ചേർക്കുക',
     primaryNavAria: 'പ്രധാന നാവിഗേഷൻ',
     mobileNavAria: 'മൊബൈൽ നാവിഗേഷൻ',
@@ -497,6 +567,8 @@ export const TRANSLATIONS = {
     restoreDialogSummaryPrefix: 'ബാക്കപ്പിൽ',
     restoreDialogPointsLabel: (count: number) =>
       `ഡ്യൂട്ടി ${count === 1 ? 'പോയിന്റ്' : 'പോയിന്റുകൾ'} ഉണ്ട്`,
+    restoreDialogGuardsLabel: (count: number) =>
+      `ഒപ്പം ${count} സെക്യൂരിറ്റി ഗാർഡുകളും`,
     restoreDialogCurrentlySaved: (count: number) =>
       `(നിലവിൽ ${count} എണ്ണം സേവ് ചെയ്തിട്ടുണ്ട്).`,
     restoreDialogSafetyNote:
@@ -750,6 +822,68 @@ export const TRANSLATIONS = {
     installIosStep2: 'താഴേക്ക് സ്ക്രോൾ ചെയ്ത് "Add to Home Screen" ടാപ്പ് ചെയ്ത ശേഷം Add നൽകുക.',
     closeButton: 'അടയ്ക്കുക',
     offlineBanner: 'ഓഫ്‌ലൈൻ മോഡ് — സേവ് ചെയ്ത ഡ്യൂട്ടി പോയിന്റുകൾ ലഭ്യമാണ്; ലൈവ് മാപ്പിന് ഇന്റർനെറ്റ് ആവശ്യമാണ്.',
+
+    // Guards Directory
+    guardsTitle: 'സെക്യൂരിറ്റി ഗാർഡ് ഡയറക്ടറി',
+    guardsSubtitle: 'ക്യാമ്പസ് സെക്യൂരിറ്റി ഉദ്യോഗസ്ഥരുടെ വിവരങ്ങളും ഫോൺ നമ്പറുകളും',
+    guardsTotalCountBadge: (count: number) => `${count} രജിസ്റ്റർ ചെയ്ത ഗാർഡുകൾ`,
+    guardsWithPhoneBadge: (count: number) => `${count} പേർക്ക് മൊബൈൽ നമ്പർ ഉണ്ട്`,
+    searchGuardsPlaceholder: 'പേരോ ഫോൺ നമ്പറോ ഉപയോഗിച്ച് തിരയുക...',
+    searchGuardsAria: 'ഗാർഡുകളെ പേരോ ഫോൺ നമ്പറോ ഉപയോഗിച്ച് തിരയുക',
+    addGuardButton: 'ഗാർഡിനെ ചേർക്കുക',
+    bulkAddButton: 'കൂട്ടമായി ചേർക്കുക',
+    callButton: 'വിളിക്കുക',
+    noPhoneLabel: 'ഫോൺ ഇല്ല',
+    editGuardTooltip: 'ഗാർഡിന്റെ വിവരങ്ങൾ തിരുത്തുക',
+    deleteGuardTooltip: 'ഗാർഡിനെ ഒഴിവാക്കുക',
+    showingGuardsCount: (shown: number, total: number) => `${total} ഗാർഡുകളിൽ ${shown} എണ്ണം കാണിക്കുന്നു`,
+    noGuardsFoundTitle: 'ഗാർഡുകളെ കണ്ടെത്തിയില്ല',
+    noGuardsFoundDesc: 'തിരച്ചിൽ മാറ്റുകയോ പുതിയ സെക്യൂരിറ്റി ഗാർഡിനെ ചേർക്കുകയോ ചെയ്യുക.',
+    clearSearchButton: 'തിരച്ചിൽ ഒഴിവാക്കുക',
+
+    // Add / Edit Guard Modal
+    addGuardModalTitle: 'സെക്യൂരിറ്റി ഗാർഡിനെ ചേർക്കുക',
+    editGuardModalTitle: 'ഗാർഡിന്റെ വിവരങ്ങൾ തിരുത്തുക',
+    guardFullNameLabel: 'പൂർണ്ണ നാമം *',
+    guardFullNamePlaceholder: 'ഉദാ: സുരേഷ് കുമാർ പി',
+    guardPhoneLabel: 'മൊബൈൽ നമ്പർ (നിർബന്ധമില്ല)',
+    guardPhonePlaceholder: 'ഉദാ: 9847123456',
+    guardBadgeLabel: 'ബാഡ്ജ് / ഐഡി നമ്പർ (നിർബന്ധമില്ല)',
+    guardBadgePlaceholder: 'ഉദാ: ACG-081',
+    saveGuardButton: 'സേവ് ചെയ്യുക',
+    saveChangesButton: 'മാറ്റങ്ങൾ സേവ് ചെയ്യുക',
+    guardNameRequiredError: 'ദയവായി ഗാർഡിന്റെ പൂർണ്ണ നാമം നൽകുക.',
+
+    // Bulk Add Modal
+    bulkAddModalTitle: 'ഗാർഡുകളെ കൂട്ടമായി ചേർക്കുക',
+    bulkAddInstructions: 'ഓരോ വരിയിലും ഓരോ ഗാർഡിന്റെ പേര് നൽകുക. കോമയിട്ട് ഫോൺ നമ്പറും നൽകാം (ഉദാ: "സുരേഷ് കുമാർ, 9847123456").',
+    bulkAddTextareaPlaceholder: 'സുരേഷ് കുമാർ പി\nരാജേന്ദ്രൻ പിള്ള, 9447102938\nവിജയൻ കെ\nരാധാകൃഷ്ണൻ എം',
+    bulkAddDetectedCount: (count: number) => `${count} ഗാർഡ് നാമങ്ങൾ കണ്ടെത്തി`,
+    bulkAddSubmitButton: (count: number) => `${count} ഗാർഡുകളെ ചേർക്കുക`,
+    bulkAddEmptyError: 'കുറഞ്ഞത് ഒരു ഗാർഡിന്റെ പേരെങ്കിലും നൽകുക.',
+
+    // Delete Guard Modal
+    deleteGuardConfirmTitle: 'ഗാർഡിനെ ഒഴിവാക്കണോ?',
+    deleteGuardConfirmMessage: (name: string) => `"${name}" എന്ന ഗാർഡിനെ ഡയറക്ടറിയിൽ നിന്ന് ഒഴിവാക്കണമെന്ന് ഉറപ്പാണോ? ഈ പ്രവർത്തനം പഴയപടിയാക്കാൻ കഴിയില്ല.`,
+    deleteGuardButton: 'ഒഴിവാക്കുക',
+
+    // Guard Types & Breakdown
+    guardTypeLabel: 'ഗാർഡ് വിഭാഗം *',
+    guardTypeSelectPrompt: 'വിഭാഗം തിരഞ്ഞെടുക്കുക (HR, DW, AGENCY)',
+    typeHRLabel: 'HR',
+    typeDWLabel: 'DW',
+    typeAGENCYLabel: 'AGENCY',
+    typeHRDescription: 'സ്ഥിരം ജീവനക്കാർ',
+    typeDWDescription: 'ദിവസവേതനം',
+    typeAGENCYDescription: 'സെക്യൂരിറ്റി ഏജൻസി',
+    filterAll: 'എല്ലാം',
+    categoryBreakdownTitle: 'ജീവനക്കാരുടെ വിഭാഗം തിരിച്ച്',
+    countHR: (count: number) => `HR: ${count}`,
+    countDW: (count: number) => `DW: ${count}`,
+    countAGENCY: (count: number) => `AGENCY: ${count}`,
+    countTotal: (count: number) => `ആകെ: ${count}`,
+    addPhone: 'ഫോൺ ചേർക്കുക',
+    bulkDefaultTypeLabel: 'ഈ ബാച്ചിനുള്ള വിഭാഗം',
   },
 } as const;
 

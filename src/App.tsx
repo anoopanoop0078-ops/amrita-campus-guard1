@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Home, List, Map as MapIcon, Plus } from 'lucide-react';
+import { Home, List, Map as MapIcon, Plus, Users } from 'lucide-react';
 import { CampusGuardLogo } from './components/CampusGuardLogo';
 import {
   CampusSatelliteMap,
@@ -8,13 +8,15 @@ import {
 import { DutyPointDetailsView } from './components/DutyPointDetailsView';
 import { DutyPointModal } from './components/DutyPointModal';
 import { DutyPointsList } from './components/DutyPointsList';
+import { GuardsDirectoryView } from './components/GuardsDirectoryView';
 import { HomeView } from './components/HomeView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { useLanguage } from './context/LanguageContext';
 import { useDutyPoints } from './hooks/useDutyPoints';
+import { useGuards } from './hooks/useGuards';
 import { type DutyPoint, type DutyPointInput, hasValidGps } from './types/duty';
 
-type PrimaryTab = 'home' | 'map' | 'list';
+type PrimaryTab = 'home' | 'map' | 'list' | 'guards';
 type ActiveTab = PrimaryTab | 'details';
 
 export default function App() {
@@ -32,6 +34,17 @@ export default function App() {
     resetToSampleData,
     restoreDutyPoints,
   } = useDutyPoints(language);
+
+  const {
+    guards,
+    totalCount: totalGuardsCount,
+    categoryCounts,
+    addGuard,
+    bulkAddGuards,
+    updateGuard,
+    deleteGuard,
+    restoreGuards,
+  } = useGuards();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('home');
   const [detailsPointId, setDetailsPointId] = useState<string | null>(null);
@@ -285,6 +298,17 @@ export default function App() {
           >
             {t.navDutyPoints(totalCount)}
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('guards')}
+            className={`py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+              activeTab === 'guards'
+                ? 'border-sky-400 text-white'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            {t.navGuardsCount(totalGuardsCount)}
+          </button>
         </nav>
 
         {/* Zone 3: Single Primary Action */}
@@ -307,6 +331,7 @@ export default function App() {
         {activeTab === 'home' && (
           <HomeView
             dutyPoints={dutyPoints}
+            guards={guards}
             maxCapacity={maxCapacity}
             canAddMore={canAddMore}
             onOpenMap={handleOpenMap}
@@ -315,6 +340,7 @@ export default function App() {
             onAddPoint={handleStartAdd}
             onResetSampleData={handleResetSamples}
             onRestorePoints={handleRestorePoints}
+            onRestoreGuards={restoreGuards}
           />
         )}
 
@@ -375,6 +401,17 @@ export default function App() {
           />
         )}
 
+        {activeTab === 'guards' && (
+          <GuardsDirectoryView
+            guards={guards}
+            categoryCounts={categoryCounts}
+            onAddGuard={addGuard}
+            onBulkAddGuards={bulkAddGuards}
+            onUpdateGuard={updateGuard}
+            onDeleteGuard={deleteGuard}
+          />
+        )}
+
         {activeTab === 'details' && detailsPoint && (
           <DutyPointDetailsView
             point={detailsPoint}
@@ -389,7 +426,7 @@ export default function App() {
       {!isNavigating && (
         <nav
           aria-label={t.mobileNavAria}
-          className="lg:hidden h-14 pb-safe shrink-0 bg-[#131924]/95 backdrop-blur-md border-t border-slate-800/90 grid grid-cols-3 items-center z-30"
+          className="lg:hidden h-14 pb-safe shrink-0 bg-[#131924]/95 backdrop-blur-md border-t border-slate-800/90 grid grid-cols-4 items-center z-30"
         >
           <button
             type="button"
@@ -429,6 +466,22 @@ export default function App() {
             <List className="w-5 h-5" />
             <span className="text-[11px] font-medium tracking-tight">
               {t.navPointsShort(totalCount)}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setIsPickingLocation(false);
+              setActiveTab('guards');
+            }}
+            className={`h-full min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
+              activeTab === 'guards' ? 'text-sky-400' : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Users className="w-5 h-5" />
+            <span className="text-[11px] font-medium tracking-tight">
+              {t.navGuardsShort(totalGuardsCount)}
             </span>
           </button>
         </nav>

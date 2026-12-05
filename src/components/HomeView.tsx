@@ -21,6 +21,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { getMarkerTextColor } from '../data/sampleDutyPoints';
 import { translateCategory } from '../i18n/translations';
 import { type DutyPoint, hasValidGps } from '../types/duty';
+import type { Guard } from '../types/guard';
 import {
   downloadBackupJson,
   readFileAsText,
@@ -30,19 +31,22 @@ import { PWAInstallBanner } from './PWAInstallBanner';
 
 interface HomeViewProps {
   dutyPoints: DutyPoint[];
-  maxCapacity: number;
-  canAddMore: boolean;
+  guards?: Guard[];
+  maxCapacity?: number;
+  canAddMore?: boolean;
   onOpenMap: (focusPointId?: string) => void;
   onOpenList: (initialSearch?: string) => void;
   onOpenDetails: (pointId: string) => void;
-  onAddPoint: () => void;
+  onAddPoint?: () => void;
   onResetSampleData: () => void;
   onRestorePoints: (points: DutyPoint[]) => void;
+  onRestoreGuards?: (guards: Guard[]) => void;
 }
 
 interface PendingRestore {
   filename: string;
   points: DutyPoint[];
+  guards?: Guard[];
   exportedAt?: string;
 }
 
@@ -62,6 +66,7 @@ type BackupNotice =
 
 export function HomeView({
   dutyPoints,
+  guards,
   maxCapacity: _maxCapacity = 76,
   canAddMore: _canAddMore = true,
   onOpenMap,
@@ -70,6 +75,7 @@ export function HomeView({
   onAddPoint: _onAddPoint,
   onResetSampleData,
   onRestorePoints,
+  onRestoreGuards,
 }: HomeViewProps) {
   const { language, setLanguage, t } = useLanguage();
   const [quickSearch, setQuickSearch] = useState('');
@@ -87,7 +93,7 @@ export function HomeView({
 
   const handleExportBackup = () => {
     try {
-      const { filename, count } = downloadBackupJson(dutyPoints);
+      const { filename, count } = downloadBackupJson(dutyPoints, guards);
       setBackupNotice({
         type: 'success',
         kind: 'export_ok',
@@ -129,6 +135,7 @@ export function HomeView({
       setPendingRestore({
         filename: file.name,
         points: validation.points,
+        guards: validation.guards,
         exportedAt: validation.exportedAt,
       });
     } catch {
@@ -146,10 +153,14 @@ export function HomeView({
       // Automatically download a safety backup of current data before replacing
       const safetyBackup = downloadBackupJson(
         dutyPoints,
+        guards,
         'amrita-campus-guard-pre-restore'
       );
 
       onRestorePoints(pendingRestore.points);
+      if (pendingRestore.guards && onRestoreGuards) {
+        onRestoreGuards(pendingRestore.guards);
+      }
 
       setBackupNotice({
         type: 'success',
@@ -672,6 +683,13 @@ export function HomeView({
                 {t.restoreDialogSummaryPrefix}{' '}
                 <strong className="text-white">{pendingRestore.points.length}</strong>{' '}
                 {t.restoreDialogPointsLabel(pendingRestore.points.length)}{' '}
+                {pendingRestore.guards && pendingRestore.guards.length > 0 && (
+                  <>
+                    <strong className="text-sky-300">
+                      {t.restoreDialogGuardsLabel(pendingRestore.guards.length)}
+                    </strong>{' '}
+                  </>
+                )}
                 {t.restoreDialogCurrentlySaved(dutyPoints.length)}
               </p>
               <p className="text-sky-300">{t.restoreDialogSafetyNote}</p>

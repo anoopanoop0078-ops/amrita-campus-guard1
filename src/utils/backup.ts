@@ -1,18 +1,27 @@
 import { DUTY_CATEGORIES, DUTY_STATUSES } from '../data/sampleDutyPoints';
 import type { Language } from '../i18n/translations';
 import { DutyPoint, MAX_DUTY_POINTS } from '../types/duty';
+import { GUARD_TYPES, type Guard, type GuardType } from '../types/guard';
 
 export interface DutyBackupPayload {
   app: 'AMRITA CAMPUS GUARD';
-  schemaVersion: 1;
+  schemaVersion: 1 | 2;
   storageKey: 'campus_guard_duty_points_v3';
+  guardsStorageKey?: 'campus_guard_security_guards_v1';
   exportedAt: string;
   totalPoints: number;
   dutyPoints: DutyPoint[];
+  totalGuards?: number;
+  guards?: Guard[];
 }
 
 export type ValidationResult =
-  | { ok: true; points: DutyPoint[]; exportedAt?: string }
+  | {
+      ok: true;
+      points: DutyPoint[];
+      guards?: Guard[];
+      exportedAt?: string;
+    }
   | { ok: false; error: string };
 
 function pad2(value: number): string {
@@ -26,28 +35,40 @@ export function formatBackupFilename(prefix = 'amrita-campus-guard-backup'): str
   return `${prefix}-${datePart}-${timePart}.json`;
 }
 
-export function buildBackupPayload(dutyPoints: DutyPoint[]): DutyBackupPayload {
+export function buildBackupPayload(
+  dutyPoints: DutyPoint[],
+  guards?: Guard[]
+): DutyBackupPayload {
   // Clone points so export never mutates in-memory state
   const clonedPoints: DutyPoint[] = dutyPoints.map((point) => ({
     ...point,
     gps: point.gps ? { ...point.gps } : { lat: null, lng: null },
   }));
 
+  const clonedGuards: Guard[] | undefined = guards
+    ? guards.map((g) => ({ ...g }))
+    : undefined;
+
   return {
     app: 'AMRITA CAMPUS GUARD',
-    schemaVersion: 1,
+    schemaVersion: 2,
     storageKey: 'campus_guard_duty_points_v3',
+    guardsStorageKey: 'campus_guard_security_guards_v1',
     exportedAt: new Date().toISOString(),
     totalPoints: clonedPoints.length,
     dutyPoints: clonedPoints,
+    ...(clonedGuards
+      ? { totalGuards: clonedGuards.length, guards: clonedGuards }
+      : {}),
   };
 }
 
 export function downloadBackupJson(
   dutyPoints: DutyPoint[],
+  guards?: Guard[],
   filenamePrefix = 'amrita-campus-guard-backup'
-): { filename: string; count: number } {
-  const payload = buildBackupPayload(dutyPoints);
+): { filename: string; count: number; guardsCount: number } {
+  const payload = buildBackupPayload(dutyPoints, guards);
   const jsonString = JSON.stringify(payload, null, 2);
   const blob = new Blob([jsonString], { type: 'application/json;charset=utf-8' });
   const url = URL.createObjectURL(blob);
@@ -67,7 +88,11 @@ export function downloadBackupJson(
     URL.revokeObjectURL(url);
   }, 1500);
 
-  return { filename, count: payload.totalPoints };
+  return {
+    filename,
+    count: payload.totalPoints,
+    guardsCount: payload.totalGuards ?? 0,
+  };
 }
 
 export function readFileAsText(
@@ -340,5 +365,59 @@ export function validateImportedBackup(
     });
   }
 
-  return { ok: true, points: validatedPoints, exportedAt };
+  let validatedGuards: Guard[] | undefined;
+  if (
+    parsed &&
+    typeof parsed === 'object' &&
+    Array.isArray((parsed as Record<string, unknown>).guards)
+  ) {
+    const rawGuards = (parsed as Record<string, unknown>).guards as unknown[];
+    const parsedGuards: Guard[] = [];
+    for (let i = 0; i < rawGuards.length; i++) {
+      const item = rawGuards[i];
+      if (item && typeof item === 'object' && !Array.isArray(item)) {
+        const g = item as Record<string, unknown>;
+        if (typeof g.name === 'string' && g.name.trim()) {
+          const guardType: GuardType =
+            typeof g.type === 'string' && GUARD_TYPES.includes(g.type as GuardType)
+              ? (g.type as GuardType)
+              : i < 20
+                ? 'HR'
+                : i < 40
+                  ? 'DW'
+                  : 'AGENCY';
+
+          parsedGuards.push({
+            id:
+              typeof g.id === 'string' && g.id.trim()
+                ? g.id
+                : `guard-${Date.now()}-${i + 1}`,
+            name: g.name.trim(),
+            phone:
+              typeof g.phone === 'string' && g.phone.trim()
+                ? g.phone.trim()
+                : undefined,
+            badgeNumber:
+              typeof g.badgeNumber === 'string' && g.badgeNumber.trim()
+                ? g.badgeNumber.trim()
+                : undefined,
+            type: guardType,
+            createdAt:
+              typeof g.createdAt === 'string'
+                ? g.createdAt
+                : new Date().toISOString(),
+            updatedAt:
+              typeof g.updatedAt === 'string'
+                ? g.updatedAt
+                : new Date().toISOString(),
+          });
+        }
+      }
+    }
+    if (parsedGuards.length > 0) {
+      validatedGuards = parsedGuards;
+    }
+  }
+
+  return { ok: true, points: validatedPoints, guards: validatedGuards, exportedAt };
 }
