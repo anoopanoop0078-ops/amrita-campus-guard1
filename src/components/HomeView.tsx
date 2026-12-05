@@ -2,16 +2,19 @@ import { useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  BadgeCheck,
   CheckCircle2,
   Download,
   Languages,
-  ListChecks,
   Map as MapIcon,
-  Plus,
+  Phone,
+  PhoneCall,
   RotateCcw,
   Search,
   ShieldCheck,
   Upload,
+  UserCheck,
+  Users,
   X,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
@@ -59,12 +62,12 @@ type BackupNotice =
 
 export function HomeView({
   dutyPoints,
-  maxCapacity,
-  canAddMore,
+  maxCapacity: _maxCapacity = 76,
+  canAddMore: _canAddMore = true,
   onOpenMap,
   onOpenList,
   onOpenDetails,
-  onAddPoint,
+  onAddPoint: _onAddPoint,
   onResetSampleData,
   onRestorePoints,
 }: HomeViewProps) {
@@ -76,12 +79,6 @@ export function HomeView({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [backupNotice, setBackupNotice] = useState<BackupNotice | null>(null);
   const [pendingRestore, setPendingRestore] = useState<PendingRestore | null>(null);
-
-  const activeCount = dutyPoints.filter((p) => p.status === 'Active').length;
-  const patrolCount = dutyPoints.filter((p) => p.status === 'Patrol').length;
-  const standbyCount = dutyPoints.filter((p) => p.status === 'Standby').length;
-  const gpsCount = dutyPoints.filter((p) => hasValidGps(p.gps)).length;
-  const capacityPct = Math.min(100, Math.round((dutyPoints.length / maxCapacity) * 100));
 
   const handleQuickSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -312,71 +309,143 @@ export function HomeView({
         {/* Conditional PWA Install Option (shown only when installation is available) */}
         <PWAInstallBanner />
 
-        {/* Duty Overview & 76-Point Capacity */}
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="md:col-span-2 rounded-2xl bg-[#131924] border border-slate-800/90 p-5">
-            <div className="flex items-center justify-between gap-4">
+        {/* SUPERVISORY TEAM Section */}
+        <section className="rounded-2xl bg-[#131924] border border-slate-800/90 p-5 sm:p-6 shadow-md shadow-black/20 space-y-5">
+          {/* Section Header */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800/80 pb-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center shrink-0">
+                <Users className="w-5 h-5 text-sky-400" />
+              </div>
               <div>
-                <h2 className="text-base font-semibold text-white">{t.capacityTitle}</h2>
+                <h2 className="text-base sm:text-lg font-bold tracking-wide text-white uppercase">
+                  {t.supervisoryTeamTitle}
+                </h2>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  {t.capacitySubtitle}
+                  {t.supervisoryTeamSubtitle}
                 </p>
               </div>
-              <div className="text-right font-mono tabular-nums shrink-0">
-                <span className="text-2xl font-bold text-white">{dutyPoints.length}</span>
-                <span className="text-sm text-slate-400"> / {maxCapacity}</span>
-              </div>
             </div>
-
-            <div className="mt-4 h-2.5 w-full rounded-full bg-[#0B0F17] overflow-hidden border border-slate-800">
-              <div
-                className="h-full rounded-full bg-sky-400 transition-all duration-300"
-                style={{ width: `${Math.max(4, capacityPct)}%` }}
-              />
-            </div>
-
-            <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-300 tabular-nums">
-              <span>{t.activePosts(activeCount)}</span>
-              <span aria-hidden="true" className="text-slate-600">·</span>
-              <span>{t.patrolRoutes(patrolCount)}</span>
-              <span aria-hidden="true" className="text-slate-600">·</span>
-              <span>{t.standbyCount(standbyCount)}</span>
-              <span aria-hidden="true" className="text-slate-600">·</span>
-              <span className={gpsCount > 0 ? 'text-emerald-400' : 'text-amber-300/90'}>
-                {t.gpsAvailableRatio(gpsCount, dutyPoints.length)}
-              </span>
-              <span aria-hidden="true" className="text-slate-600">·</span>
-              <span className="text-sky-300">
-                {t.slotsAvailable(maxCapacity - dutyPoints.length)}
+            <div className="flex items-center gap-2 self-start sm:self-auto">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span>{t.supervisorActiveDuty}</span>
               </span>
             </div>
           </div>
 
-          {/* Quick Actions */}
-          <div className="rounded-2xl bg-[#131924] border border-slate-800/90 p-5 flex flex-col justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <ShieldCheck className="w-5 h-5 text-sky-400 shrink-0" />
-              <h2 className="text-base font-semibold text-white">{t.quickActionsTitle}</h2>
+          {/* Supervisor Card (Prominently displayed at the top) */}
+          <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-slate-900/60 border border-amber-500/30 p-4 sm:p-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start sm:items-center gap-3.5">
+                <div className="w-12 h-12 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0 text-amber-300">
+                  <UserCheck className="w-6 h-6" />
+                </div>
+                <div>
+                  <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-semibold tracking-wider uppercase bg-amber-500/15 text-amber-300 border border-amber-500/25">
+                    <BadgeCheck className="w-3.5 h-3.5 text-amber-400" />
+                    <span>{t.supervisorLabel}</span>
+                  </div>
+                  <h3 className="text-lg sm:text-xl font-bold text-white tracking-wide mt-1">
+                    {t.supervisorName}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
+                    {t.supervisorRoleDescription}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Assistant Supervisors Cards */}
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                <span>{t.assistantSupervisorsTitle}</span>
+                <span className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px] font-mono">
+                  3
+                </span>
+              </h3>
             </div>
 
-            <div className="grid grid-cols-1 gap-2.5">
-              <button
-                type="button"
-                onClick={onAddPoint}
-                disabled={!canAddMore}
-                className="min-h-[44px] w-full px-4 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-100 text-sm font-medium flex items-center justify-center gap-2 transition-colors"
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {/* 1. Kishor K Nair */}
+              <div className="rounded-xl bg-[#0B0F17]/90 border border-slate-800/90 p-3.5 flex items-center gap-3 hover:border-slate-700 transition-colors">
+                <div className="w-8 h-8 rounded-lg bg-sky-500/10 border border-sky-500/20 text-sky-400 text-xs font-bold font-mono flex items-center justify-center shrink-0">
+                  1
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[10px] font-medium uppercase tracking-wider text-slate-400">
+                    {t.assistantSupervisorLabel}
+                  </div>
+                  <div className="text-sm font-semibold text-slate-100 truncate">
+                    {t.assistantSupervisor1}
+                  </div>
+                </div>
+              </div>
+
+              {/* 2. Manoj R */}
+              <div className="rounded-xl bg-[#0B0F17]/90 border border-slate-800/90 p-3.5 flex items-center gap-3 hover:border-slate-700 transition-colors">
+                <div className="w-8 h-8 rounded-lg bg-sky-500/10 border border-sky-500/20 text-sky-400 text-xs font-bold font-mono flex items-center justify-center shrink-0">
+                  2
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[10px] font-medium uppercase tracking-wider text-slate-400">
+                    {t.assistantSupervisorLabel}
+                  </div>
+                  <div className="text-sm font-semibold text-slate-100 truncate">
+                    {t.assistantSupervisor2}
+                  </div>
+                </div>
+              </div>
+
+              {/* 3. Sabeesh C */}
+              <div className="rounded-xl bg-[#0B0F17]/90 border border-slate-800/90 p-3.5 flex items-center gap-3 hover:border-slate-700 transition-colors">
+                <div className="w-8 h-8 rounded-lg bg-sky-500/10 border border-sky-500/20 text-sky-400 text-xs font-bold font-mono flex items-center justify-center shrink-0">
+                  3
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[10px] font-medium uppercase tracking-wider text-slate-400">
+                    {t.assistantSupervisorLabel}
+                  </div>
+                  <div className="text-sm font-semibold text-slate-100 truncate">
+                    {t.assistantSupervisor3}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* MAIN GATE Mobile Contact (Highlighted clearly with phone icon & click-to-call) */}
+          <div className="rounded-xl bg-gradient-to-r from-emerald-500/10 via-emerald-500/5 to-slate-900/60 border border-emerald-500/30 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start sm:items-center gap-3.5">
+              <div className="w-12 h-12 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0 text-emerald-400">
+                <PhoneCall className="w-6 h-6" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold tracking-wider uppercase text-emerald-400">
+                    {t.mainGateLabel}
+                  </span>
+                  <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">
+                    {t.mainGateTag}
+                  </span>
+                </div>
+                <div className="text-base sm:text-lg font-bold font-mono text-white tracking-wide mt-0.5 flex items-center gap-2">
+                  <Phone className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>{t.mainGateContactLabel}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="shrink-0 flex items-stretch sm:items-center">
+              <a
+                href={`tel:${t.mainGatePhoneNumber}`}
+                className="min-h-[44px] w-full sm:w-auto px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-md shadow-emerald-950/40"
               >
-                <Plus className="w-4 h-4 text-sky-400" />
-                <span>{t.addDutyPoint}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onOpenList()}
-                className="min-h-[44px] w-full px-4 rounded-xl bg-[#0B0F17] hover:bg-slate-800/70 border border-slate-800 text-slate-200 text-sm font-medium flex items-center justify-center gap-2 transition-colors"
-              >
-                <ListChecks className="w-4 h-4 text-slate-400" />
-                <span>{t.manageAllPoints}</span>
-              </button>
+                <PhoneCall className="w-4 h-4" />
+                <span>{t.callMainGateButton}</span>
+              </a>
             </div>
           </div>
         </section>
