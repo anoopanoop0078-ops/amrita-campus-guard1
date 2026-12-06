@@ -413,6 +413,12 @@ export const TRANSLATIONS = {
     closeButton: 'Close',
     offlineBanner: 'Offline Mode — Saved Duty Points available; live Maps require internet.',
 
+    // PWA Update Banner
+    updateAvailableTitle: 'New Update Available',
+    updateAvailableSubtitle: 'A new version of ACG is ready. Update now to get the latest improvements.',
+    updateNowButton: 'Update Now',
+    updateLaterButton: 'Later',
+
     // Guards Directory
     guardsTitle: 'GUARDS DIRECTORY',
     guardsSubtitle: 'Campus security staff registry, contacts, and quick dialing',
@@ -822,6 +828,12 @@ export const TRANSLATIONS = {
     installIosStep2: 'താഴേക്ക് സ്ക്രോൾ ചെയ്ത് "Add to Home Screen" ടാപ്പ് ചെയ്ത ശേഷം Add നൽകുക.',
     closeButton: 'അടയ്ക്കുക',
     offlineBanner: 'ഓഫ്‌ലൈൻ മോഡ് — സേവ് ചെയ്ത ഡ്യൂട്ടി പോയിന്റുകൾ ലഭ്യമാണ്; ലൈവ് മാപ്പിന് ഇന്റർനെറ്റ് ആവശ്യമാണ്.',
+
+    // PWA Update Banner
+    updateAvailableTitle: 'പുതിയ അപ്‌ഡേറ്റ് ലഭ്യമാണ്',
+    updateAvailableSubtitle: 'ACG-യുടെ പുതിയ പതിപ്പ് തയ്യാറാണ്. ഏറ്റവും പുതിയ മാറ്റങ്ങൾക്കായി ഇപ്പോൾ അപ്‌ഡേറ്റ് ചെയ്യുക.',
+    updateNowButton: 'ഇപ്പോൾ അപ്‌ഡേറ്റ് ചെയ്യുക',
+    updateLaterButton: 'പിന്നീട്',
 
     // Guards Directory
     guardsTitle: 'സെക്യൂരിറ്റി ഗാർഡ് ഡയറക്ടറി',
