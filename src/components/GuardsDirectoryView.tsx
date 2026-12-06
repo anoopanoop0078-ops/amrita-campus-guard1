@@ -237,32 +237,32 @@ export function GuardsDirectoryView({
   const getTypeBadgeStyle = (type: GuardType) => {
     switch (type) {
       case 'HR':
-        return 'bg-sky-500/15 border-sky-500/35 text-sky-300';
+        return 'bg-[#F7E8E5] border-[#E8C9C7] text-[#8A555B]';
       case 'DW':
         return 'bg-amber-500/15 border-amber-500/35 text-amber-300';
       case 'AGENCY':
         return 'bg-purple-500/15 border-purple-500/35 text-purple-300';
       default:
-        return 'bg-slate-800 border-slate-700 text-slate-300';
+        return 'bg-[#E8F0E9] border-[#D7E3D8] text-[#496453]';
     }
   };
 
   return (
-    <div className="h-full overflow-y-auto bg-[#0B0F17] text-slate-100 flex flex-col pb-20 lg:pb-8">
+    <div className="h-full overflow-y-auto bg-[#FAF8F1] text-[#1B3124] flex flex-col pb-20 lg:pb-8">
       {/* Container */}
       <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6">
         {/* Header Banner */}
-        <section className="rounded-2xl bg-[#131924] border border-slate-800/90 p-5 sm:p-6 shadow-md shadow-black/20 space-y-5">
+        <section className="rounded-2xl bg-[#E8F0E9] border border-[#D7E3D8] p-5 sm:p-6 shadow-md shadow-black/20 space-y-5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex items-start sm:items-center gap-3.5">
-              <div className="w-12 h-12 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center shrink-0 text-sky-400">
+              <div className="w-12 h-12 rounded-xl bg-[#F7E8E5] border border-[#E8C9C7] flex items-center justify-center shrink-0 text-[#8A555B]">
                 <Users className="w-6 h-6" />
               </div>
               <div>
-                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white uppercase">
+                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#1B3124] uppercase">
                   {t.guardsTitle}
                 </h1>
-                <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
+                <p className="text-xs sm:text-sm text-[#617767] mt-0.5">
                   {t.guardsSubtitle}
                 </p>
               </div>
@@ -274,7 +274,7 @@ export function GuardsDirectoryView({
                 <button
                   type="button"
                   onClick={handleOpenAdd}
-                  className="min-h-[42px] px-4 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-[0.98] text-slate-950 text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all shadow-md shadow-sky-950/30"
+                  className="min-h-[42px] px-4 rounded-xl bg-[#F0DCD9] hover:bg-[#E8C9C7] active:scale-[0.98] text-[#1B3124] text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all shadow-md shadow-sky-950/30"
                 >
                   <Plus className="w-4 h-4" />
                   <span>{t.addGuardButton}</span>
@@ -288,9 +288,9 @@ export function GuardsDirectoryView({
                     setBulkDefaultType('AGENCY');
                     setIsBulkModalOpen(true);
                   }}
-                  className="min-h-[42px] px-4 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-[0.98] border border-slate-700 text-slate-200 text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all"
+                  className="min-h-[42px] px-4 rounded-xl bg-[#E8F0E9] hover:bg-[#DCE8DE] active:scale-[0.98] border border-[#D7E3D8] text-[#1B3124] text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all"
                 >
-                  <FileText className="w-4 h-4 text-sky-400" />
+                  <FileText className="w-4 h-4 text-[#8A555B]" />
                   <span>{t.bulkAddButton}</span>
                 </button>
               </div>
@@ -298,12 +298,12 @@ export function GuardsDirectoryView({
           </div>
 
           {/* Live Staff Category Distribution Cards (HR, DW, AGENCY, Total) */}
-          <div className="pt-3 border-t border-slate-800/80">
+          <div className="pt-3 border-t border-[#D7E3D8]">
             <div className="flex items-center justify-between gap-2 mb-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#617767]">
                 {t.categoryBreakdownTitle}
               </span>
-              <div className="inline-flex items-center gap-1.5 text-xs text-slate-400 font-medium">
+              <div className="inline-flex items-center gap-1.5 text-xs text-[#617767] font-medium">
                 <Phone className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 <span>{t.guardsWithPhoneBadge(guardsWithPhoneCount)}</span>
               </div>
@@ -318,20 +318,20 @@ export function GuardsDirectoryView({
                 }
                 className={`p-3 rounded-xl border text-left transition-all ${
                   selectedCategory === 'HR'
-                    ? 'bg-sky-500/20 border-sky-400 ring-2 ring-sky-500/30 shadow-md'
-                    : 'bg-[#0B0F17] border-slate-800 hover:border-slate-700'
+                    ? 'bg-[#F7E8E5] border-[#D9B5B5] ring-2 ring-[#E8C9C7] shadow-md'
+                    : 'bg-[#FAF8F1] border-[#D7E3D8] hover:border-[#D7E3D8]'
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold tracking-wider uppercase text-sky-400">
+                  <span className="text-[11px] font-bold tracking-wider uppercase text-[#8A555B]">
                     HR
                   </span>
                   <span className="w-2 h-2 rounded-full bg-sky-400" />
                 </div>
-                <div className="text-xl sm:text-2xl font-bold font-mono text-white mt-1 tabular-nums">
+                <div className="text-xl sm:text-2xl font-bold font-mono text-[#1B3124] mt-1 tabular-nums">
                   {categoryCounts.hr}
                 </div>
-                <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                <div className="text-[11px] text-[#617767] truncate mt-0.5">
                   {t.typeHRDescription}
                 </div>
               </button>
@@ -345,7 +345,7 @@ export function GuardsDirectoryView({
                 className={`p-3 rounded-xl border text-left transition-all ${
                   selectedCategory === 'DW'
                     ? 'bg-amber-500/20 border-amber-400 ring-2 ring-amber-500/30 shadow-md'
-                    : 'bg-[#0B0F17] border-slate-800 hover:border-slate-700'
+                    : 'bg-[#FAF8F1] border-[#D7E3D8] hover:border-[#D7E3D8]'
                 }`}
               >
                 <div className="flex items-center justify-between">
@@ -354,10 +354,10 @@ export function GuardsDirectoryView({
                   </span>
                   <span className="w-2 h-2 rounded-full bg-amber-400" />
                 </div>
-                <div className="text-xl sm:text-2xl font-bold font-mono text-white mt-1 tabular-nums">
+                <div className="text-xl sm:text-2xl font-bold font-mono text-[#1B3124] mt-1 tabular-nums">
                   {categoryCounts.dw}
                 </div>
-                <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                <div className="text-[11px] text-[#617767] truncate mt-0.5">
                   {t.typeDWDescription}
                 </div>
               </button>
@@ -373,7 +373,7 @@ export function GuardsDirectoryView({
                 className={`p-3 rounded-xl border text-left transition-all ${
                   selectedCategory === 'AGENCY'
                     ? 'bg-purple-500/20 border-purple-400 ring-2 ring-purple-500/30 shadow-md'
-                    : 'bg-[#0B0F17] border-slate-800 hover:border-slate-700'
+                    : 'bg-[#FAF8F1] border-[#D7E3D8] hover:border-[#D7E3D8]'
                 }`}
               >
                 <div className="flex items-center justify-between">
@@ -382,10 +382,10 @@ export function GuardsDirectoryView({
                   </span>
                   <span className="w-2 h-2 rounded-full bg-purple-400" />
                 </div>
-                <div className="text-xl sm:text-2xl font-bold font-mono text-white mt-1 tabular-nums">
+                <div className="text-xl sm:text-2xl font-bold font-mono text-[#1B3124] mt-1 tabular-nums">
                   {categoryCounts.agency}
                 </div>
-                <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                <div className="text-[11px] text-[#617767] truncate mt-0.5">
                   {t.typeAGENCYDescription}
                 </div>
               </button>
@@ -396,20 +396,20 @@ export function GuardsDirectoryView({
                 onClick={() => setSelectedCategory('ALL')}
                 className={`p-3 rounded-xl border text-left transition-all ${
                   selectedCategory === 'ALL'
-                    ? 'bg-slate-800/90 border-slate-500 ring-2 ring-slate-500/30 shadow-md'
-                    : 'bg-[#0B0F17] border-slate-800 hover:border-slate-700'
+                    ? 'bg-[#E8F0E9] border-slate-500 ring-2 ring-slate-500/30 shadow-md'
+                    : 'bg-[#FAF8F1] border-[#D7E3D8] hover:border-[#D7E3D8]'
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold tracking-wider uppercase text-slate-300">
+                  <span className="text-[11px] font-bold tracking-wider uppercase text-[#496453]">
                     TOTAL
                   </span>
-                  <ShieldCheck className="w-3.5 h-3.5 text-sky-400" />
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#8A555B]" />
                 </div>
-                <div className="text-xl sm:text-2xl font-bold font-mono text-white mt-1 tabular-nums">
+                <div className="text-xl sm:text-2xl font-bold font-mono text-[#1B3124] mt-1 tabular-nums">
                   {categoryCounts.total}
                 </div>
-                <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                <div className="text-[11px] text-[#617767] truncate mt-0.5">
                   {selectedCategory !== 'ALL'
                     ? `Click for All`
                     : `All Registered`}
@@ -422,21 +422,21 @@ export function GuardsDirectoryView({
         {/* Search Bar & Active Filter Indicator */}
         <section className="space-y-2">
           <div className="relative flex items-center">
-            <Search className="w-5 h-5 text-slate-400 absolute left-4 pointer-events-none" />
+            <Search className="w-5 h-5 text-[#617767] absolute left-4 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t.searchGuardsPlaceholder}
               aria-label={t.searchGuardsAria}
-              className="w-full min-h-[48px] pl-12 pr-12 rounded-xl bg-[#131924] border border-slate-800/90 text-sm text-slate-100 placeholder-slate-400 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition-colors"
+              className="w-full min-h-[48px] pl-12 pr-12 rounded-xl bg-[#E8F0E9] border border-[#D7E3D8] text-sm text-[#1B3124] placeholder-slate-400 focus:outline-none focus:border-[#D9B5B5] focus:ring-1 focus:ring-[#D9B5B5] transition-colors"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
                 aria-label={t.clearSearchButton}
-                className="absolute right-3 min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-400 hover:text-white rounded-lg"
+                className="absolute right-3 min-w-[36px] min-h-[36px] flex items-center justify-center text-[#617767] hover:text-[#1B3124] rounded-lg"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -445,7 +445,7 @@ export function GuardsDirectoryView({
 
           {/* Active Filter or Search Notice */}
           {(selectedCategory !== 'ALL' || searchQuery) && (
-            <div className="flex items-center justify-between text-xs px-1 text-slate-400">
+            <div className="flex items-center justify-between text-xs px-1 text-[#617767]">
               <div className="flex items-center gap-2">
                 <span>Filtering:</span>
                 {selectedCategory !== 'ALL' && (
@@ -458,7 +458,7 @@ export function GuardsDirectoryView({
                   </span>
                 )}
                 {searchQuery && (
-                  <span className="text-white italic">"{searchQuery}"</span>
+                  <span className="text-[#1B3124] italic">"{searchQuery}"</span>
                 )}
               </div>
               <button
@@ -467,7 +467,7 @@ export function GuardsDirectoryView({
                   setSelectedCategory('ALL');
                   setSearchQuery('');
                 }}
-                className="text-sky-400 hover:text-sky-300 underline font-medium"
+                className="text-[#8A555B] hover:text-[#8A555B] underline font-medium"
               >
                 {t.clearSearchButton}
               </button>
@@ -487,26 +487,26 @@ export function GuardsDirectoryView({
               return (
                 <div
                   key={guard.id}
-                  className="rounded-2xl bg-[#131924] border border-slate-800/90 p-4 flex flex-col justify-between gap-3 hover:border-slate-700 transition-colors shadow-sm"
+                  className="rounded-2xl bg-[#E8F0E9] border border-[#D7E3D8] p-4 flex flex-col justify-between gap-3 hover:border-[#D7E3D8] transition-colors shadow-sm"
                 >
                   {/* Top row: Avatar + Name + Serial + Badge */}
                   <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500/20 to-sky-600/10 border border-sky-500/30 text-sky-300 font-bold text-xs flex items-center justify-center shrink-0 uppercase">
+                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500/20 to-sky-600/10 border border-[#E8C9C7] text-[#8A555B] font-bold text-xs flex items-center justify-center shrink-0 uppercase">
                       {getInitials(guard.name)}
                     </div>
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">
+                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#E8F0E9] text-[#617767]">
                           #{index + 1}
                         </span>
                         {guard.badgeNumber && (
-                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/25 text-sky-300">
+                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#F7E8E5] border border-[#E8C9C7] text-[#8A555B]">
                             {guard.badgeNumber}
                           </span>
                         )}
                       </div>
-                      <h3 className="text-sm sm:text-base font-semibold text-slate-100 truncate mt-1">
+                      <h3 className="text-sm sm:text-base font-semibold text-[#1B3124] truncate mt-1">
                         {guard.name}
                       </h3>
                       {hasPhone ? (
@@ -515,7 +515,7 @@ export function GuardsDirectoryView({
                           <span className="truncate">{guard.phone}</span>
                         </div>
                       ) : (
-                        <div className="text-xs text-slate-500 mt-0.5">
+                        <div className="text-xs text-[#718477] mt-0.5">
                           {t.noPhoneLabel}
                         </div>
                       )}
@@ -526,13 +526,13 @@ export function GuardsDirectoryView({
                       1. CALL button: approximately twice previous width (~140px-150px)
                       2. Guard Type box: immediately beside CALL box, approximately current CALL width (~70px-80px)
                       3. Edit & Delete action buttons on right */}
-                  <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-slate-800/80">
+                  <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-[#D7E3D8]">
                     <div className="flex items-center gap-2 min-w-0 flex-1">
                       {/* CALL Box - Approx Twice Width */}
                       {hasPhone ? (
                         <a
                           href={`tel:${cleanPhone}`}
-                          className="min-h-[38px] flex-1 sm:flex-initial w-36 max-w-[155px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition-all shadow-sm shadow-emerald-950/30 shrink-0"
+                          className="min-h-[38px] flex-1 sm:flex-initial w-36 max-w-[155px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-[#1B3124] text-xs font-semibold inline-flex items-center justify-center gap-2 transition-all shadow-sm shadow-emerald-950/30 shrink-0"
                         >
                           <PhoneCall className="w-3.5 h-3.5 shrink-0" />
                           <span className="font-bold tracking-wide">
@@ -543,13 +543,13 @@ export function GuardsDirectoryView({
                         <button
                           type="button"
                           onClick={() => handleOpenEdit(guard)}
-                          className="min-h-[38px] flex-1 sm:flex-initial w-36 max-w-[155px] px-3 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors shrink-0"
+                          className="min-h-[38px] flex-1 sm:flex-initial w-36 max-w-[155px] px-3 rounded-xl bg-[#E8F0E9] hover:bg-[#DCE8DE] text-[#496453] text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors shrink-0"
                         >
-                          <Plus className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                          <Plus className="w-3.5 h-3.5 text-[#8A555B] shrink-0" />
                           <span className="truncate">{t.addPhone}</span>
                         </button>
                       ) : (
-                        <span className="min-h-[38px] flex-1 sm:flex-initial w-36 max-w-[155px] px-3 rounded-xl bg-slate-800/40 border border-slate-800 text-slate-500 text-xs font-medium inline-flex items-center justify-center shrink-0">
+                        <span className="min-h-[38px] flex-1 sm:flex-initial w-36 max-w-[155px] px-3 rounded-xl bg-[#E8F0E9] border border-[#D7E3D8] text-[#718477] text-xs font-medium inline-flex items-center justify-center shrink-0">
                           <span className="truncate">{t.noPhoneLabel}</span>
                         </span>
                       )}
@@ -572,7 +572,7 @@ export function GuardsDirectoryView({
                           onClick={() => handleOpenEdit(guard)}
                           title={t.editGuardTooltip}
                           aria-label={`${t.editGuardTooltip} ${guard.name}`}
-                          className="min-w-[36px] min-h-[36px] rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800 flex items-center justify-center transition-colors"
+                          className="min-w-[36px] min-h-[36px] rounded-lg text-[#617767] hover:text-[#1B3124] hover:bg-[#E8F0E9] flex items-center justify-center transition-colors"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
@@ -585,7 +585,7 @@ export function GuardsDirectoryView({
                           }}
                           title={t.deleteGuardTooltip}
                           aria-label={`${t.deleteGuardTooltip} ${guard.name}`}
-                          className="min-w-[36px] min-h-[36px] rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center transition-colors"
+                          className="min-w-[36px] min-h-[36px] rounded-lg text-[#617767] hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -598,14 +598,14 @@ export function GuardsDirectoryView({
           </section>
         ) : (
           /* Empty Search / Filter State */
-          <section className="rounded-2xl bg-[#131924] border border-slate-800/90 p-8 text-center space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-slate-800/80 border border-slate-700 text-slate-400 mx-auto flex items-center justify-center">
+          <section className="rounded-2xl bg-[#E8F0E9] border border-[#D7E3D8] p-8 text-center space-y-3">
+            <div className="w-12 h-12 rounded-2xl bg-[#E8F0E9] border border-[#D7E3D8] text-[#617767] mx-auto flex items-center justify-center">
               <Users className="w-6 h-6" />
             </div>
-            <h3 className="text-base font-semibold text-white">
+            <h3 className="text-base font-semibold text-[#1B3124]">
               {t.noGuardsFoundTitle}
             </h3>
-            <p className="text-xs text-slate-400 max-w-sm mx-auto">
+            <p className="text-xs text-[#617767] max-w-sm mx-auto">
               {t.noGuardsFoundDesc}
             </p>
             {(selectedCategory !== 'ALL' || searchQuery) && (
@@ -615,7 +615,7 @@ export function GuardsDirectoryView({
                   setSelectedCategory('ALL');
                   setSearchQuery('');
                 }}
-                className="mt-2 min-h-[38px] px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 transition-colors"
+                className="mt-2 min-h-[38px] px-4 rounded-xl bg-[#E8F0E9] hover:bg-[#DCE8DE] text-xs font-medium text-[#1B3124] transition-colors"
               >
                 {t.clearSearchButton}
               </button>
@@ -631,14 +631,14 @@ export function GuardsDirectoryView({
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-[#131924] border border-slate-700/90 p-5 sm:p-6 shadow-2xl space-y-4">
+          <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-[#E8F0E9] border border-[#D7E3D8] p-5 sm:p-6 shadow-2xl space-y-4">
             <div className="sm:hidden flex justify-center -mt-1">
-              <div className="w-10 h-1.5 rounded-full bg-slate-700" />
+              <div className="w-10 h-1.5 rounded-full bg-[#DCE8DE]" />
             </div>
 
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
-                <Users className="w-5 h-5 text-sky-400" />
+            <div className="flex items-center justify-between border-b border-[#D7E3D8] pb-3">
+              <h2 className="text-base sm:text-lg font-bold text-[#1B3124] flex items-center gap-2">
+                <Users className="w-5 h-5 text-[#8A555B]" />
                 <span>
                   {editingGuard
                     ? t.editGuardModalTitle
@@ -652,7 +652,7 @@ export function GuardsDirectoryView({
                   setIsAddModalOpen(false);
                   setEditingGuard(null);
                 }}
-                className="min-w-[36px] min-h-[36px] rounded-lg text-slate-400 hover:text-white disabled:opacity-50 flex items-center justify-center"
+                className="min-w-[36px] min-h-[36px] rounded-lg text-[#617767] hover:text-[#1B3124] disabled:opacity-50 flex items-center justify-center"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -668,7 +668,7 @@ export function GuardsDirectoryView({
 
               {/* Full Name */}
               <div>
-                <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                <label className="block text-xs font-semibold text-[#496453] uppercase tracking-wider mb-1.5">
                   {t.guardFullNameLabel}
                 </label>
                 <input
@@ -681,13 +681,13 @@ export function GuardsDirectoryView({
                     if (formError) setFormError('');
                   }}
                   placeholder={t.guardFullNamePlaceholder}
-                  className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#0B0F17] border border-slate-800 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition-colors"
+                  className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#FAF8F1] border border-[#D7E3D8] text-sm text-[#1B3124] placeholder-slate-500 focus:outline-none focus:border-[#D9B5B5] focus:ring-1 focus:ring-[#D9B5B5] transition-colors"
                 />
               </div>
 
               {/* Guard Type - Mandatory Segmented Selection (HR, DW, AGENCY) */}
               <div>
-                <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                <label className="block text-xs font-semibold text-[#496453] uppercase tracking-wider mb-1.5">
                   {t.guardTypeLabel}
                 </label>
                 <div className="grid grid-cols-3 gap-2">
@@ -701,11 +701,11 @@ export function GuardsDirectoryView({
                         className={`min-h-[48px] p-2.5 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-0.5 ${
                           isSelected
                             ? typeOption === 'HR'
-                              ? 'bg-sky-500/25 border-sky-400 text-sky-200 ring-2 ring-sky-500/40 shadow-sm'
+                              ? 'bg-[#F0DCD9]/25 border-[#D9B5B5] text-[#8A555B] ring-2 ring-[#E8C9C7] shadow-sm'
                               : typeOption === 'DW'
                               ? 'bg-amber-500/25 border-amber-400 text-amber-200 ring-2 ring-amber-500/40 shadow-sm'
                               : 'bg-purple-500/25 border-purple-400 text-purple-200 ring-2 ring-purple-500/40 shadow-sm'
-                            : 'bg-[#0B0F17] border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                            : 'bg-[#FAF8F1] border-[#D7E3D8] text-[#617767] hover:text-[#1B3124] hover:border-[#D7E3D8]'
                         }`}
                       >
                         <div className="flex items-center gap-1 font-bold text-xs tracking-wider">
@@ -727,7 +727,7 @@ export function GuardsDirectoryView({
 
               {/* Mobile Number */}
               <div>
-                <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                <label className="block text-xs font-semibold text-[#496453] uppercase tracking-wider mb-1.5">
                   {t.guardPhoneLabel}
                 </label>
                 <input
@@ -735,13 +735,13 @@ export function GuardsDirectoryView({
                   value={formPhone}
                   onChange={(e) => setFormPhone(e.target.value)}
                   placeholder={t.guardPhonePlaceholder}
-                  className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#0B0F17] border border-slate-800 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition-colors font-mono"
+                  className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#FAF8F1] border border-[#D7E3D8] text-sm text-[#1B3124] placeholder-slate-500 focus:outline-none focus:border-[#D9B5B5] focus:ring-1 focus:ring-[#D9B5B5] transition-colors font-mono"
                 />
               </div>
 
               {/* Badge / ID */}
               <div>
-                <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                <label className="block text-xs font-semibold text-[#496453] uppercase tracking-wider mb-1.5">
                   {t.guardBadgeLabel}
                 </label>
                 <input
@@ -749,7 +749,7 @@ export function GuardsDirectoryView({
                   value={formBadge}
                   onChange={(e) => setFormBadge(e.target.value)}
                   placeholder={t.guardBadgePlaceholder}
-                  className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#0B0F17] border border-slate-800 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition-colors font-mono"
+                  className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#FAF8F1] border border-[#D7E3D8] text-sm text-[#1B3124] placeholder-slate-500 focus:outline-none focus:border-[#D9B5B5] focus:ring-1 focus:ring-[#D9B5B5] transition-colors font-mono"
                 />
               </div>
 
@@ -762,14 +762,14 @@ export function GuardsDirectoryView({
                     setIsAddModalOpen(false);
                     setEditingGuard(null);
                   }}
-                  className="min-h-[44px] px-4 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-300 text-sm font-medium transition-colors"
+                  className="min-h-[44px] px-4 rounded-xl bg-[#E8F0E9] hover:bg-[#DCE8DE] disabled:opacity-50 text-[#496453] text-sm font-medium transition-colors"
                 >
                   {t.cancel}
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="min-h-[44px] px-5 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-950 text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
+                  className="min-h-[44px] px-5 rounded-xl bg-[#F0DCD9] hover:bg-[#E8C9C7] disabled:opacity-50 text-[#1B3124] text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
                 >
                   {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
                   <span>{editingGuard ? t.saveChangesButton : t.saveGuardButton}</span>
@@ -787,34 +787,34 @@ export function GuardsDirectoryView({
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl bg-[#131924] border border-slate-700/90 p-5 sm:p-6 shadow-2xl space-y-4">
+          <div className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl bg-[#E8F0E9] border border-[#D7E3D8] p-5 sm:p-6 shadow-2xl space-y-4">
             <div className="sm:hidden flex justify-center -mt-1">
-              <div className="w-10 h-1.5 rounded-full bg-slate-700" />
+              <div className="w-10 h-1.5 rounded-full bg-[#DCE8DE]" />
             </div>
 
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
-                <FileText className="w-5 h-5 text-sky-400" />
+            <div className="flex items-center justify-between border-b border-[#D7E3D8] pb-3">
+              <h2 className="text-base sm:text-lg font-bold text-[#1B3124] flex items-center gap-2">
+                <FileText className="w-5 h-5 text-[#8A555B]" />
                 <span>{t.bulkAddModalTitle}</span>
               </h2>
               <button
                 type="button"
                 disabled={isSubmitting}
                 onClick={() => setIsBulkModalOpen(false)}
-                className="min-w-[36px] min-h-[36px] rounded-lg text-slate-400 hover:text-white disabled:opacity-50 flex items-center justify-center"
+                className="min-w-[36px] min-h-[36px] rounded-lg text-[#617767] hover:text-[#1B3124] disabled:opacity-50 flex items-center justify-center"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <form onSubmit={handleBulkSubmit} className="space-y-4">
-              <p className="text-xs text-slate-400 leading-relaxed">
+              <p className="text-xs text-[#617767] leading-relaxed">
                 {t.bulkAddInstructions}
               </p>
 
               {/* Default Guard Type for this Batch */}
               <div>
-                <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+                <label className="block text-xs font-semibold text-[#496453] uppercase tracking-wider mb-1.5">
                   {t.bulkDefaultTypeLabel}
                 </label>
                 <div className="grid grid-cols-3 gap-2">
@@ -828,11 +828,11 @@ export function GuardsDirectoryView({
                         className={`min-h-[40px] px-3 rounded-xl border text-center transition-all flex items-center justify-center gap-1.5 font-bold text-xs tracking-wider ${
                           isSelected
                             ? typeOption === 'HR'
-                              ? 'bg-sky-500/25 border-sky-400 text-sky-200 ring-2 ring-sky-500/40 shadow-sm'
+                              ? 'bg-[#F0DCD9]/25 border-[#D9B5B5] text-[#8A555B] ring-2 ring-[#E8C9C7] shadow-sm'
                               : typeOption === 'DW'
                               ? 'bg-amber-500/25 border-amber-400 text-amber-200 ring-2 ring-amber-500/40 shadow-sm'
                               : 'bg-purple-500/25 border-purple-400 text-purple-200 ring-2 ring-purple-500/40 shadow-sm'
-                            : 'bg-[#0B0F17] border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                            : 'bg-[#FAF8F1] border-[#D7E3D8] text-[#617767] hover:text-[#1B3124] hover:border-[#D7E3D8]'
                         }`}
                       >
                         {isSelected && <Check className="w-3.5 h-3.5" />}
@@ -859,15 +859,15 @@ export function GuardsDirectoryView({
                     if (bulkNotice) setBulkNotice(null);
                   }}
                   placeholder={t.bulkAddTextareaPlaceholder}
-                  className="w-full p-3.5 rounded-xl bg-[#0B0F17] border border-slate-800 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition-colors font-mono resize-y"
+                  className="w-full p-3.5 rounded-xl bg-[#FAF8F1] border border-[#D7E3D8] text-sm text-[#1B3124] placeholder-slate-500 focus:outline-none focus:border-[#D9B5B5] focus:ring-1 focus:ring-[#D9B5B5] transition-colors font-mono resize-y"
                 />
               </div>
 
-              <div className="flex items-center justify-between text-xs text-slate-400">
-                <span className="font-medium text-sky-400">
+              <div className="flex items-center justify-between text-xs text-[#617767]">
+                <span className="font-medium text-[#8A555B]">
                   {t.bulkAddDetectedCount(detectedBulkCount)}
                 </span>
-                <span className="text-[11px] text-slate-400">
+                <span className="text-[11px] text-[#617767]">
                   (Format: Name, Phone, Type or Name)
                 </span>
               </div>
@@ -877,14 +877,14 @@ export function GuardsDirectoryView({
                   type="button"
                   disabled={isSubmitting}
                   onClick={() => setIsBulkModalOpen(false)}
-                  className="min-h-[44px] px-4 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-300 text-sm font-medium transition-colors"
+                  className="min-h-[44px] px-4 rounded-xl bg-[#E8F0E9] hover:bg-[#DCE8DE] disabled:opacity-50 text-[#496453] text-sm font-medium transition-colors"
                 >
                   {t.cancel}
                 </button>
                 <button
                   type="submit"
                   disabled={detectedBulkCount === 0 || isSubmitting}
-                  className="min-h-[44px] px-5 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-slate-950 text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
+                  className="min-h-[44px] px-5 rounded-xl bg-[#F0DCD9] hover:bg-[#E8C9C7] disabled:opacity-40 text-[#1B3124] text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
                 >
                   {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
                   <span>{t.bulkAddSubmitButton(detectedBulkCount)}</span>
@@ -902,9 +902,9 @@ export function GuardsDirectoryView({
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-[#131924] border border-slate-700/90 p-5 sm:p-6 shadow-2xl space-y-4">
+          <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-[#E8F0E9] border border-[#D7E3D8] p-5 sm:p-6 shadow-2xl space-y-4">
             <div className="sm:hidden flex justify-center -mt-1">
-              <div className="w-10 h-1.5 rounded-full bg-slate-700" />
+              <div className="w-10 h-1.5 rounded-full bg-[#DCE8DE]" />
             </div>
 
             <div className="flex items-center gap-3">
@@ -912,10 +912,10 @@ export function GuardsDirectoryView({
                 <AlertTriangle className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-white">
+                <h3 className="text-base font-bold text-[#1B3124]">
                   {t.deleteGuardConfirmTitle}
                 </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="text-xs text-[#617767] mt-0.5">
                   {deletingGuard.name}
                 </p>
               </div>
@@ -928,7 +928,7 @@ export function GuardsDirectoryView({
               </div>
             )}
 
-            <div className="rounded-xl bg-[#0B0F17] border border-slate-800 p-3.5 text-xs text-slate-300 space-y-1">
+            <div className="rounded-xl bg-[#FAF8F1] border border-[#D7E3D8] p-3.5 text-xs text-[#496453] space-y-1">
               <p>{t.deleteGuardConfirmMessage(deletingGuard.name)}</p>
               <div className="inline-block mt-1">
                 <span
@@ -949,7 +949,7 @@ export function GuardsDirectoryView({
                   setDeleteError(null);
                   setDeletingGuard(null);
                 }}
-                className="min-h-[44px] px-4 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-300 text-sm font-medium transition-colors"
+                className="min-h-[44px] px-4 rounded-xl bg-[#E8F0E9] hover:bg-[#DCE8DE] disabled:opacity-50 text-[#496453] text-sm font-medium transition-colors"
               >
                 {t.cancel}
               </button>
@@ -959,7 +959,7 @@ export function GuardsDirectoryView({
                 onClick={() => {
                   void handleConfirmDelete();
                 }}
-                className="min-h-[44px] px-5 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors shadow-md shadow-rose-950/30"
+                className="min-h-[44px] px-5 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-[#1B3124] text-sm font-semibold flex items-center justify-center gap-2 transition-colors shadow-md shadow-rose-950/30"
               >
                 {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
                 <span>{t.deleteGuardButton}</span>
