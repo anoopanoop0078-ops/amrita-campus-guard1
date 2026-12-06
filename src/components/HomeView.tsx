@@ -268,6 +268,12 @@ export function HomeView({
         pointsCount: dutyPoints.length,
         guardsCount: guards?.length ?? 0,
       });
+    } catch (err) {
+      setBackupNotice({
+        type: 'error',
+        kind: 'cloud_sync_err',
+        message: err instanceof Error ? err.message : String(err),
+      });
     } finally {
       setIsSyncingCloud(false);
     }
