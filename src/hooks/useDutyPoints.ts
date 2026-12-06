@@ -1,9 +1,25 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useAuth } from '../context/AuthContext';
 import { INITIAL_SAMPLE_DUTY_POINTS, MARKER_COLORS } from '../data/sampleDutyPoints';
-import type { Language } from '../i18n/translations';
+import { type Language, getTranslations } from '../i18n/translations';
+import { supabase } from '../lib/supabase';
+import {
+  type DutyPointRow,
+  formatSupabaseWriteError,
+  mapDutyPointInputToUpdatePayload,
+  mapDutyPointRowToDomain,
+  mapDutyPointToInsertRow,
+  serializeDutyPointsForRpc,
+} from '../lib/supabaseMappers';
 import { DutyPoint, DutyPointInput, MAX_DUTY_POINTS } from '../types/duty';
 
 const STORAGE_KEY = 'campus_guard_duty_points_v3';
+
+export type DutyPointMutationResult =
+  | { ok: true; point: DutyPoint }
+  | { ok: false; error: string };
+
+export type DutyPointsBatchResult = { ok: true } | { ok: false; error: string };
 
 function loadInitialDutyPoints(): DutyPoint[] {
   try {
@@ -27,8 +43,13 @@ function loadInitialDutyPoints(): DutyPoint[] {
 }
 
 export function useDutyPoints(language: Language = 'en') {
+  const { isSupabaseEnabled, isAdmin } = useAuth();
   const [dutyPoints, setDutyPoints] = useState<DutyPoint[]>(loadInitialDutyPoints);
+  const [isCloudSyncing, setIsCloudSyncing] = useState<boolean>(isSupabaseEnabled);
+  const [isCloudEmpty, setIsCloudEmpty] = useState<boolean>(false);
+  const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
   const isMl = language === 'ml';
+  const t = getTranslations(language);
 
   useEffect(() => {
     try {
@@ -37,6 +58,122 @@ export function useDutyPoints(language: Language = 'en') {
       // Ignore storage quota errors silently
     }
   }, [dutyPoints]);
+
+  const refreshFromCloud = useCallback(async () => {
+    if (!isSupabaseEnabled || !supabase) {
+      setIsCloudSyncing(false);
+      setIsCloudEmpty(false);
+      setCloudSyncError(null);
+      return;
+    }
+
+    setIsCloudSyncing(true);
+    try {
+      const { data, error } = await supabase
+        .from('duty_points')
+        .select('*')
+        .order('number', { ascending: true });
+
+      if (error) {
+        setCloudSyncError(formatSupabaseWriteError(error, language, 'duty_point'));
+        return;
+      }
+
+      const rows = (data ?? []) as DutyPointRow[];
+      if (rows.length > 0) {
+        setDutyPoints(rows.map(mapDutyPointRowToDomain));
+        setIsCloudEmpty(false);
+      } else {
+        // Never wipe local data or auto-seed when cloud table is empty
+        setIsCloudEmpty(true);
+      }
+      setCloudSyncError(null);
+    } catch (err) {
+      setCloudSyncError(formatSupabaseWriteError(err, language, 'duty_point'));
+    } finally {
+      setIsCloudSyncing(false);
+    }
+  }, [isSupabaseEnabled, language]);
+
+  useEffect(() => {
+    if (!isSupabaseEnabled || !supabase) {
+      setIsCloudSyncing(false);
+      setIsCloudEmpty(false);
+      setCloudSyncError(null);
+      return;
+    }
+
+    const client = supabase;
+    let active = true;
+
+    const loadInitialCloud = async () => {
+      setIsCloudSyncing(true);
+      try {
+        const { data, error } = await client
+          .from('duty_points')
+          .select('*')
+          .order('number', { ascending: true });
+
+        if (!active) return;
+
+        if (error) {
+          setCloudSyncError(formatSupabaseWriteError(error, language, 'duty_point'));
+          return;
+        }
+
+        const rows = (data ?? []) as DutyPointRow[];
+        if (rows.length > 0) {
+          setDutyPoints(rows.map(mapDutyPointRowToDomain));
+          setIsCloudEmpty(false);
+        } else {
+          setIsCloudEmpty(true);
+        }
+        setCloudSyncError(null);
+      } catch (err) {
+        if (active) {
+          setCloudSyncError(formatSupabaseWriteError(err, language, 'duty_point'));
+        }
+      } finally {
+        if (active) {
+          setIsCloudSyncing(false);
+        }
+      }
+    };
+
+    void loadInitialCloud();
+
+    const channel = client
+      .channel('public:duty_points')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'duty_points' },
+        (payload) => {
+          if (!active) return;
+
+          if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
+            const mapped = mapDutyPointRowToDomain(payload.new as DutyPointRow);
+            setIsCloudEmpty(false);
+            setDutyPoints((prev) => {
+              const exists = prev.some((p) => p.id === mapped.id);
+              return exists
+                ? prev.map((p) => (p.id === mapped.id ? mapped : p))
+                : [...prev, mapped];
+            });
+          } else if (payload.eventType === 'DELETE') {
+            const deletedId = (payload.old as Partial<DutyPointRow> | null)?.id;
+            if (deletedId) {
+              setDutyPoints((prev) => prev.filter((p) => p.id !== deletedId));
+            }
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      void client.removeChannel(channel);
+    };
+  }, [isSupabaseEnabled, language]);
 
   const sortedDutyPoints = useMemo(() => {
     return [...dutyPoints].sort((a, b) => a.number - b.number);
@@ -64,8 +201,26 @@ export function useDutyPoints(language: Language = 'en') {
     [dutyPoints]
   );
 
+  const checkCloudWritePermission = useCallback((): string | null => {
+    if (!isSupabaseEnabled || !supabase) {
+      return null;
+    }
+    if (!isAdmin) {
+      return t.supabaseAdminRequiredError;
+    }
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      return t.supabaseOfflineWriteError;
+    }
+    return null;
+  }, [isAdmin, isSupabaseEnabled, t]);
+
   const addDutyPoint = useCallback(
-    (input: DutyPointInput): { ok: true; point: DutyPoint } | { ok: false; error: string } => {
+    async (input: DutyPointInput): Promise<DutyPointMutationResult> => {
+      const writeGuardError = checkCloudWritePermission();
+      if (writeGuardError) {
+        return { ok: false, error: writeGuardError };
+      }
+
       if (dutyPoints.length >= MAX_DUTY_POINTS) {
         return {
           ok: false,
@@ -112,17 +267,48 @@ export function useDutyPoints(language: Language = 'en') {
         updatedAt: new Date().toISOString(),
       };
 
+      if (isSupabaseEnabled && supabase) {
+        try {
+          const { data, error } = await supabase
+            .from('duty_points')
+            .insert(mapDutyPointToInsertRow(newPoint))
+            .select()
+            .single();
+
+          if (error || !data) {
+            return {
+              ok: false,
+              error: formatSupabaseWriteError(error, language, 'duty_point'),
+            };
+          }
+
+          const savedPoint = mapDutyPointRowToDomain(data as DutyPointRow);
+          setIsCloudEmpty(false);
+          setDutyPoints((prev) =>
+            prev.some((p) => p.id === savedPoint.id) ? prev : [...prev, savedPoint]
+          );
+          return { ok: true, point: savedPoint };
+        } catch (err) {
+          return {
+            ok: false,
+            error: formatSupabaseWriteError(err, language, 'duty_point'),
+          };
+        }
+      }
+
       setDutyPoints((prev) => [...prev, newPoint]);
       return { ok: true, point: newPoint };
     },
-    [dutyPoints.length, isNumberTaken, isMl]
+    [checkCloudWritePermission, dutyPoints.length, isMl, isNumberTaken, isSupabaseEnabled, language]
   );
 
   const updateDutyPoint = useCallback(
-    (
-      id: string,
-      updates: DutyPointInput
-    ): { ok: true; point: DutyPoint } | { ok: false; error: string } => {
+    async (id: string, updates: DutyPointInput): Promise<DutyPointMutationResult> => {
+      const writeGuardError = checkCloudWritePermission();
+      if (writeGuardError) {
+        return { ok: false, error: writeGuardError };
+      }
+
       if (updates.number < 1 || updates.number > MAX_DUTY_POINTS) {
         return {
           ok: false,
@@ -147,54 +333,164 @@ export function useDutyPoints(language: Language = 'en') {
         };
       }
 
-      let updatedPoint: DutyPoint | null = null;
-      setDutyPoints((prev) =>
-        prev.map((p) => {
-          if (p.id !== id) return p;
-          updatedPoint = {
-            ...p,
-            ...updates,
-            name: trimmedName,
-            notes: updates.notes.trim(),
-            dayInstructions: updates.dayInstructions?.trim() ?? p.dayInstructions ?? '',
-            nightInstructions: updates.nightInstructions?.trim() ?? p.nightInstructions ?? '',
-            shift: updates.shift.trim() || 'Day Shift',
-            gps: updates.gps
-              ? { lat: updates.gps.lat ?? null, lng: updates.gps.lng ?? null }
-              : { lat: null, lng: null },
-            updatedAt: new Date().toISOString(),
-          };
-          return updatedPoint;
-        })
-      );
-
-      if (!updatedPoint) {
+      const existing = dutyPoints.find((p) => p.id === id);
+      if (!existing) {
         return {
           ok: false,
           error: isMl ? 'ഡ്യൂട്ടി പോയിന്റ് കണ്ടെത്തിയില്ല.' : 'Duty point not found.',
         };
       }
+
+      if (isSupabaseEnabled && supabase) {
+        try {
+          const payload = mapDutyPointInputToUpdatePayload(
+            updates,
+            existing.dayInstructions ?? '',
+            existing.nightInstructions ?? ''
+          );
+
+          const { data, error } = await supabase
+            .from('duty_points')
+            .update(payload)
+            .eq('id', id)
+            .eq('updated_at', existing.updatedAt)
+            .select()
+            .maybeSingle();
+
+          if (error) {
+            return {
+              ok: false,
+              error: formatSupabaseWriteError(error, language, 'duty_point'),
+            };
+          }
+
+          if (!data) {
+            void refreshFromCloud();
+            return {
+              ok: false,
+              error: t.supabaseConflictError,
+            };
+          }
+
+          const savedPoint = mapDutyPointRowToDomain(data as DutyPointRow);
+          setDutyPoints((prev) =>
+            prev.map((p) => (p.id === savedPoint.id ? savedPoint : p))
+          );
+          return { ok: true, point: savedPoint };
+        } catch (err) {
+          return {
+            ok: false,
+            error: formatSupabaseWriteError(err, language, 'duty_point'),
+          };
+        }
+      }
+
+      const updatedPoint: DutyPoint = {
+        ...existing,
+        ...updates,
+        name: trimmedName,
+        notes: updates.notes.trim(),
+        dayInstructions: updates.dayInstructions?.trim() ?? existing.dayInstructions ?? '',
+        nightInstructions:
+          updates.nightInstructions?.trim() ?? existing.nightInstructions ?? '',
+        shift: updates.shift.trim() || 'Day Shift',
+        gps: updates.gps
+          ? { lat: updates.gps.lat ?? null, lng: updates.gps.lng ?? null }
+          : { lat: null, lng: null },
+        updatedAt: new Date().toISOString(),
+      };
+
+      setDutyPoints((prev) => prev.map((p) => (p.id === id ? updatedPoint : p)));
       return { ok: true, point: updatedPoint };
     },
-    [isNumberTaken, isMl]
+    [
+      checkCloudWritePermission,
+      dutyPoints,
+      isMl,
+      isNumberTaken,
+      isSupabaseEnabled,
+      language,
+      refreshFromCloud,
+      t,
+    ]
   );
 
-  const deleteDutyPoint = useCallback((id: string) => {
-    setDutyPoints((prev) => prev.filter((p) => p.id !== id));
-  }, []);
+  const deleteDutyPoint = useCallback(
+    async (id: string): Promise<DutyPointsBatchResult> => {
+      const writeGuardError = checkCloudWritePermission();
+      if (writeGuardError) {
+        return { ok: false, error: writeGuardError };
+      }
 
-  const resetToSampleData = useCallback(() => {
-    setDutyPoints(INITIAL_SAMPLE_DUTY_POINTS);
-  }, []);
+      if (isSupabaseEnabled && supabase) {
+        try {
+          const { error } = await supabase.from('duty_points').delete().eq('id', id);
+          if (error) {
+            return {
+              ok: false,
+              error: formatSupabaseWriteError(error, language, 'duty_point'),
+            };
+          }
+        } catch (err) {
+          return {
+            ok: false,
+            error: formatSupabaseWriteError(err, language, 'duty_point'),
+          };
+        }
+      }
 
-  const restoreDutyPoints = useCallback((importedPoints: DutyPoint[]) => {
-    setDutyPoints(importedPoints);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(importedPoints));
-    } catch {
-      // Ignore storage quota errors silently
-    }
-  }, []);
+      setDutyPoints((prev) => prev.filter((p) => p.id !== id));
+      return { ok: true };
+    },
+    [checkCloudWritePermission, isSupabaseEnabled, language]
+  );
+
+  const restoreDutyPoints = useCallback(
+    async (importedPoints: DutyPoint[]): Promise<DutyPointsBatchResult> => {
+      const writeGuardError = checkCloudWritePermission();
+      if (writeGuardError) {
+        return { ok: false, error: writeGuardError };
+      }
+
+      if (isSupabaseEnabled && supabase) {
+        try {
+          const { error } = await supabase.rpc('admin_restore_duty_points_only', {
+            p_points: serializeDutyPointsForRpc(importedPoints),
+          });
+          if (error) {
+            return {
+              ok: false,
+              error: formatSupabaseWriteError(error, language, 'restore'),
+            };
+          }
+        } catch (err) {
+          return {
+            ok: false,
+            error: formatSupabaseWriteError(err, language, 'restore'),
+          };
+        }
+      }
+
+      setDutyPoints(importedPoints);
+      setIsCloudEmpty(false);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(importedPoints));
+      } catch {
+        // Ignore storage quota errors silently
+      }
+
+      if (isSupabaseEnabled && supabase) {
+        void refreshFromCloud();
+      }
+
+      return { ok: true };
+    },
+    [checkCloudWritePermission, isSupabaseEnabled, language, refreshFromCloud]
+  );
+
+  const resetToSampleData = useCallback(async (): Promise<DutyPointsBatchResult> => {
+    return restoreDutyPoints(INITIAL_SAMPLE_DUTY_POINTS);
+  }, [restoreDutyPoints]);
 
   return {
     dutyPoints: sortedDutyPoints,
@@ -203,6 +499,10 @@ export function useDutyPoints(language: Language = 'en') {
     canAddMore,
     nextAvailableNumber,
     suggestedColor,
+    isCloudSyncing,
+    isCloudEmpty,
+    cloudSyncError,
+    refreshFromCloud,
     isNumberTaken,
     addDutyPoint,
     updateDutyPoint,

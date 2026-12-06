@@ -11,16 +11,31 @@ import { DutyPointsList } from './components/DutyPointsList';
 import { GuardsDirectoryView } from './components/GuardsDirectoryView';
 import { HomeView } from './components/HomeView';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { useAuth } from './context/AuthContext';
 import { useLanguage } from './context/LanguageContext';
-import { useDutyPoints } from './hooks/useDutyPoints';
+import {
+  type DutyPointMutationResult,
+  type DutyPointsBatchResult,
+  useDutyPoints,
+} from './hooks/useDutyPoints';
 import { useGuards } from './hooks/useGuards';
+import { supabase } from './lib/supabase';
+import {
+  formatSupabaseWriteError,
+  serializeDutyPointsForRpc,
+  serializeGuardsForRpc,
+} from './lib/supabaseMappers';
 import { type DutyPoint, type DutyPointInput, hasValidGps } from './types/duty';
+import type { Guard } from './types/guard';
 
 type PrimaryTab = 'home' | 'map' | 'list' | 'guards';
 type ActiveTab = PrimaryTab | 'details';
 
 export default function App() {
   const { language, t } = useLanguage();
+  const { isSupabaseEnabled, isAdmin } = useAuth();
+  const canEdit = !isSupabaseEnabled || isAdmin;
+
   const {
     dutyPoints,
     totalCount,
@@ -28,6 +43,9 @@ export default function App() {
     canAddMore,
     nextAvailableNumber,
     suggestedColor,
+    isCloudEmpty: isDutyPointsCloudEmpty,
+    cloudSyncError: dutyPointsCloudError,
+    refreshFromCloud: refreshDutyPointsFromCloud,
     addDutyPoint,
     updateDutyPoint,
     deleteDutyPoint,
@@ -39,12 +57,15 @@ export default function App() {
     guards,
     totalCount: totalGuardsCount,
     categoryCounts,
+    isCloudEmpty: isGuardsCloudEmpty,
+    cloudSyncError: guardsCloudError,
+    refreshFromCloud: refreshGuardsFromCloud,
     addGuard,
     bulkAddGuards,
     updateGuard,
     deleteGuard,
     restoreGuards,
-  } = useGuards();
+  } = useGuards(language);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('home');
   const [detailsPointId, setDetailsPointId] = useState<string | null>(null);
@@ -62,6 +83,15 @@ export default function App() {
   const [isPickingLocation, setIsPickingLocation] = useState(false);
   const [pendingDraft, setPendingDraft] = useState<DutyPointInput | null>(null);
   const [isNavigating, setIsNavigating] = useState(false);
+
+  useEffect(() => {
+    if (!canEdit) {
+      setModalOpen(false);
+      setIsPickingLocation(false);
+      setPendingDraft(null);
+      setEditingPoint(null);
+    }
+  }, [canEdit]);
 
   useEffect(() => {
     if (!isNavigating) return;
@@ -113,44 +143,53 @@ export default function App() {
   };
 
   const handleStartAdd = () => {
-    if (!canAddMore) return;
+    if (!canEdit || !canAddMore) return;
     setEditingPoint(null);
     setPendingDraft(null);
     setModalOpen(true);
   };
 
   const handleStartEdit = (point: DutyPoint) => {
+    if (!canEdit) return;
     setEditingPoint(point);
     setPendingDraft(null);
     setModalOpen(true);
   };
 
-  const handleSavePoint = (data: DutyPointInput, editingId?: string) => {
+  const handleSavePoint = async (
+    data: DutyPointInput,
+    editingId?: string
+  ): Promise<DutyPointMutationResult> => {
+    if (!canEdit) {
+      return { ok: false, error: t.supabaseAdminRequiredError };
+    }
+
     if (editingId) {
-      const result = updateDutyPoint(editingId, data);
+      const result = await updateDutyPoint(editingId, data);
       if (result.ok) {
         setSelectedPointId(result.point.id);
         if (hasValidGps(result.point.gps)) {
           setFocusRequest({ pointId: result.point.id, timestamp: Date.now() });
         }
-        setPendingDraft(null);
-      }
-      return result;
-    } else {
-      const result = addDutyPoint(data);
-      if (result.ok) {
-        setSelectedPointId(result.point.id);
-        if (hasValidGps(result.point.gps)) {
-          setFocusRequest({ pointId: result.point.id, timestamp: Date.now() });
-        }
-        setActiveTab('map');
         setPendingDraft(null);
       }
       return result;
     }
+
+    const result = await addDutyPoint(data);
+    if (result.ok) {
+      setSelectedPointId(result.point.id);
+      if (hasValidGps(result.point.gps)) {
+        setFocusRequest({ pointId: result.point.id, timestamp: Date.now() });
+      }
+      setActiveTab('map');
+      setPendingDraft(null);
+    }
+    return result;
   };
 
   const handleRequestMapPick = (currentDraft: DutyPointInput) => {
+    if (!canEdit) return;
     setPendingDraft(currentDraft);
     setModalOpen(false);
     setIsPickingLocation(true);
@@ -158,6 +197,7 @@ export default function App() {
   };
 
   const handleQuickPickGps = (point: DutyPoint) => {
+    if (!canEdit) return;
     setEditingPoint(point);
     setPendingDraft({
       number: point.number,
@@ -179,6 +219,7 @@ export default function App() {
   };
 
   const handlePickLocation = (coords: PickedMapCoords) => {
+    if (!canEdit) return;
     setPendingDraft((prev) =>
       prev
         ? { ...prev, gps: { lat: coords.lat, lng: coords.lng } }
@@ -203,36 +244,112 @@ export default function App() {
 
   const handleCancelPicking = () => {
     setIsPickingLocation(false);
-    setModalOpen(true);
+    if (canEdit) {
+      setModalOpen(true);
+    }
   };
 
-  const handleDeletePoint = (id: string) => {
-    deleteDutyPoint(id);
-    if (selectedPointId === id) {
+  const handleDeletePoint = async (id: string): Promise<DutyPointsBatchResult> => {
+    if (!canEdit) {
+      return { ok: false, error: t.supabaseAdminRequiredError };
+    }
+    const result = await deleteDutyPoint(id);
+    if (result.ok) {
+      if (selectedPointId === id) {
+        setSelectedPointId(null);
+      }
+      if (detailsPointId === id) {
+        setDetailsPointId(null);
+        setActiveTab(detailsReturnTab);
+      }
+    }
+    return result;
+  };
+
+  const handleResetSamples = async (): Promise<DutyPointsBatchResult> => {
+    if (!canEdit) {
+      return { ok: false, error: t.supabaseAdminRequiredError };
+    }
+    const result = await resetToSampleData();
+    if (result.ok) {
       setSelectedPointId(null);
-    }
-    if (detailsPointId === id) {
       setDetailsPointId(null);
-      setActiveTab(detailsReturnTab);
+      if (activeTab === 'details') {
+        setActiveTab(detailsReturnTab);
+      }
     }
+    return result;
   };
 
-  const handleResetSamples = () => {
-    resetToSampleData();
-    setSelectedPointId(null);
-    setDetailsPointId(null);
-    if (activeTab === 'details') {
-      setActiveTab(detailsReturnTab);
+  const handleRestoreBackup = async (
+    points: DutyPoint[],
+    importedGuards?: Guard[]
+  ): Promise<DutyPointsBatchResult> => {
+    if (!canEdit) {
+      return { ok: false, error: t.supabaseAdminRequiredError };
     }
+
+    if (isSupabaseEnabled && supabase) {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        return { ok: false, error: t.supabaseOfflineWriteError };
+      }
+
+      if (importedGuards !== undefined) {
+        try {
+          const { error } = await supabase.rpc('admin_restore_full_backup', {
+            p_points: serializeDutyPointsForRpc(points),
+            p_guards: serializeGuardsForRpc(importedGuards),
+            p_allow_empty_guards: importedGuards.length === 0,
+          });
+          if (error) {
+            return {
+              ok: false,
+              error: formatSupabaseWriteError(error, language, 'restore'),
+            };
+          }
+
+          await Promise.all([refreshDutyPointsFromCloud(), refreshGuardsFromCloud()]);
+          setSelectedPointId(null);
+          setDetailsPointId(null);
+          if (activeTab === 'details') {
+            setActiveTab(detailsReturnTab);
+          }
+          return { ok: true };
+        } catch (err) {
+          return {
+            ok: false,
+            error: formatSupabaseWriteError(err, language, 'restore'),
+          };
+        }
+      }
+
+      const res = await restoreDutyPoints(points);
+      if (res.ok) {
+        setSelectedPointId(null);
+        setDetailsPointId(null);
+        if (activeTab === 'details') {
+          setActiveTab(detailsReturnTab);
+        }
+      }
+      return res;
+    }
+
+    const res = await restoreDutyPoints(points);
+    if (res.ok && importedGuards && importedGuards.length > 0) {
+      restoreGuards(importedGuards);
+    }
+    if (res.ok) {
+      setSelectedPointId(null);
+      setDetailsPointId(null);
+      if (activeTab === 'details') {
+        setActiveTab(detailsReturnTab);
+      }
+    }
+    return res;
   };
 
-  const handleRestorePoints = (points: DutyPoint[]) => {
-    restoreDutyPoints(points);
-    setSelectedPointId(null);
-    setDetailsPointId(null);
-    if (activeTab === 'details') {
-      setActiveTab(detailsReturnTab);
-    }
+  const handleSyncLocalToCloud = async (): Promise<DutyPointsBatchResult> => {
+    return handleRestoreBackup(dutyPoints, guards);
   };
 
   const detailsPoint = detailsPointId
@@ -311,17 +428,19 @@ export default function App() {
           </button>
         </nav>
 
-        {/* Zone 3: Single Primary Action */}
+        {/* Zone 3: Single Primary Action (Admin-only when Supabase enabled) */}
         <div className="flex items-center shrink-0">
-          <button
-            type="button"
-            onClick={handleStartAdd}
-            disabled={!canAddMore}
-            className="min-h-[38px] sm:min-h-[40px] px-3 sm:px-4 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-slate-950 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
-          >
-            <Plus className="w-4 h-4" />
-            <span>{t.addPoint}</span>
-          </button>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={handleStartAdd}
+              disabled={!canAddMore}
+              className="min-h-[38px] sm:min-h-[40px] px-3 sm:px-4 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-slate-950 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{t.addPoint}</span>
+            </button>
+          )}
         </div>
       </header>
       )}
@@ -334,13 +453,16 @@ export default function App() {
             guards={guards}
             maxCapacity={maxCapacity}
             canAddMore={canAddMore}
+            canEdit={canEdit}
+            isCloudEmpty={isDutyPointsCloudEmpty || isGuardsCloudEmpty}
+            cloudSyncError={dutyPointsCloudError || guardsCloudError}
             onOpenMap={handleOpenMap}
             onOpenList={handleOpenList}
             onOpenDetails={(id) => handleOpenDetails(id, 'home')}
             onAddPoint={handleStartAdd}
             onResetSampleData={handleResetSamples}
-            onRestorePoints={handleRestorePoints}
-            onRestoreGuards={restoreGuards}
+            onRestoreBackup={handleRestoreBackup}
+            onSyncLocalToCloud={handleSyncLocalToCloud}
           />
         )}
 
@@ -351,6 +473,7 @@ export default function App() {
               <aside className="hidden lg:block w-[360px] xl:w-[400px] h-full shrink-0 border-r border-slate-800/90">
                 <DutyPointsList
                   compact
+                  canEdit={canEdit}
                   dutyPoints={dutyPoints}
                   maxCapacity={maxCapacity}
                   canAddMore={canAddMore}
@@ -367,6 +490,7 @@ export default function App() {
             <div className="flex-1 h-full min-w-0">
               <CampusSatelliteMap
                 dutyPoints={dutyPoints}
+                canEdit={canEdit}
                 selectedPointId={selectedPointId}
                 onSelectPoint={setSelectedPointId}
                 onEditPoint={handleStartEdit}
@@ -390,6 +514,7 @@ export default function App() {
 
         {activeTab === 'list' && (
           <DutyPointsList
+            canEdit={canEdit}
             dutyPoints={dutyPoints}
             maxCapacity={maxCapacity}
             canAddMore={canAddMore}
@@ -405,6 +530,7 @@ export default function App() {
           <GuardsDirectoryView
             guards={guards}
             categoryCounts={categoryCounts}
+            canEdit={canEdit}
             onAddGuard={addGuard}
             onBulkAddGuards={bulkAddGuards}
             onUpdateGuard={updateGuard}
@@ -415,6 +541,7 @@ export default function App() {
         {activeTab === 'details' && detailsPoint && (
           <DutyPointDetailsView
             point={detailsPoint}
+            canEdit={canEdit}
             onBack={handleBackFromDetails}
             onShowInMap={handleShowInMap}
             onEditPoint={handleStartEdit}

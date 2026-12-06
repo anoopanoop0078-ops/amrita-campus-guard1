@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Check,
   FileText,
+  Loader2,
   Pencil,
   Phone,
   PhoneCall,
@@ -14,20 +15,33 @@ import {
   X,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import type {
+  GuardBulkMutationResult,
+  GuardDeleteResult,
+  GuardMutationResult,
+} from '../hooks/useGuards';
 import { GUARD_TYPES, type Guard, type GuardInput, type GuardType } from '../types/guard';
 
 interface GuardsDirectoryViewProps {
   guards: Guard[];
   categoryCounts: { hr: number; dw: number; agency: number; total: number };
-  onAddGuard: (input: GuardInput) => void;
-  onBulkAddGuards: (rawText: string, defaultType?: GuardType) => number;
-  onUpdateGuard: (id: string, input: Partial<GuardInput>) => void;
-  onDeleteGuard: (id: string) => void;
+  canEdit?: boolean;
+  onAddGuard: (input: GuardInput) => Promise<GuardMutationResult> | GuardMutationResult;
+  onBulkAddGuards: (
+    rawText: string,
+    defaultType?: GuardType
+  ) => Promise<GuardBulkMutationResult> | GuardBulkMutationResult;
+  onUpdateGuard: (
+    id: string,
+    input: Partial<GuardInput>
+  ) => Promise<GuardMutationResult> | GuardMutationResult;
+  onDeleteGuard: (id: string) => Promise<GuardDeleteResult> | GuardDeleteResult;
 }
 
 export function GuardsDirectoryView({
   guards,
   categoryCounts,
+  canEdit = true,
   onAddGuard,
   onBulkAddGuards,
   onUpdateGuard,
@@ -42,6 +56,8 @@ export function GuardsDirectoryView({
   const [editingGuard, setEditingGuard] = useState<Guard | null>(null);
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
   const [deletingGuard, setDeletingGuard] = useState<Guard | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // Form states for Add / Edit
   const [formName, setFormName] = useState('');
@@ -54,6 +70,18 @@ export function GuardsDirectoryView({
   const [bulkText, setBulkText] = useState('');
   const [bulkDefaultType, setBulkDefaultType] = useState<GuardType>('AGENCY');
   const [bulkNotice, setBulkNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!canEdit) {
+      setIsAddModalOpen(false);
+      setEditingGuard(null);
+      setIsBulkModalOpen(false);
+      setDeletingGuard(null);
+      setDeleteError(null);
+      setFormError('');
+      setBulkNotice(null);
+    }
+  }, [canEdit]);
 
   // Filter guards by category and search query
   const filteredGuards = useMemo(() => {
@@ -91,6 +119,7 @@ export function GuardsDirectoryView({
 
   // Open Add modal
   const handleOpenAdd = () => {
+    if (!canEdit) return;
     setFormName('');
     setFormPhone('');
     setFormBadge('');
@@ -101,6 +130,7 @@ export function GuardsDirectoryView({
 
   // Open Edit modal
   const handleOpenEdit = (guard: Guard) => {
+    if (!canEdit) return;
     setEditingGuard(guard);
     setFormName(guard.name);
     setFormPhone(guard.phone ?? '');
@@ -110,51 +140,89 @@ export function GuardsDirectoryView({
   };
 
   // Submit Add or Edit
-  const handleSubmitForm = (e: React.FormEvent) => {
+  const handleSubmitForm = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canEdit || isSubmitting) return;
+
     const trimmedName = formName.trim();
     if (!trimmedName) {
       setFormError(t.guardNameRequiredError);
       return;
     }
 
-    if (editingGuard) {
-      onUpdateGuard(editingGuard.id, {
-        name: trimmedName,
-        phone: formPhone.trim() || undefined,
-        badgeNumber: formBadge.trim() || undefined,
-        type: formType,
-      });
-      setEditingGuard(null);
-    } else {
-      onAddGuard({
-        name: trimmedName,
-        phone: formPhone.trim() || undefined,
-        badgeNumber: formBadge.trim() || undefined,
-        type: formType,
-      });
-      setIsAddModalOpen(false);
+    setIsSubmitting(true);
+    setFormError('');
+    try {
+      if (editingGuard) {
+        const res = await onUpdateGuard(editingGuard.id, {
+          name: trimmedName,
+          phone: formPhone.trim() || undefined,
+          badgeNumber: formBadge.trim() || undefined,
+          type: formType,
+        });
+        if (res.ok === false) {
+          setFormError(res.error);
+          return;
+        }
+        setEditingGuard(null);
+      } else {
+        const res = await onAddGuard({
+          name: trimmedName,
+          phone: formPhone.trim() || undefined,
+          badgeNumber: formBadge.trim() || undefined,
+          type: formType,
+        });
+        if (res.ok === false) {
+          setFormError(res.error);
+          return;
+        }
+        setIsAddModalOpen(false);
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   // Submit Bulk Add
-  const handleBulkSubmit = (e: React.FormEvent) => {
+  const handleBulkSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canEdit || isSubmitting) return;
+
     if (detectedBulkCount === 0) {
       setBulkNotice(t.bulkAddEmptyError);
       return;
     }
-    onBulkAddGuards(bulkText, bulkDefaultType);
-    setBulkText('');
+
+    setIsSubmitting(true);
     setBulkNotice(null);
-    setIsBulkModalOpen(false);
+    try {
+      const res = await onBulkAddGuards(bulkText, bulkDefaultType);
+      if (res.ok === false) {
+        setBulkNotice(res.error);
+        return;
+      }
+      setBulkText('');
+      setBulkNotice(null);
+      setIsBulkModalOpen(false);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   // Confirm delete
-  const handleConfirmDelete = () => {
-    if (deletingGuard) {
-      onDeleteGuard(deletingGuard.id);
+  const handleConfirmDelete = async () => {
+    if (!deletingGuard || !canEdit || isSubmitting) return;
+    setIsSubmitting(true);
+    setDeleteError(null);
+    try {
+      const res = await onDeleteGuard(deletingGuard.id);
+      if (res.ok === false) {
+        setDeleteError(res.error);
+        return;
+      }
       setDeletingGuard(null);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -200,31 +268,33 @@ export function GuardsDirectoryView({
               </div>
             </div>
 
-            {/* Quick Actions: Add & Bulk Add */}
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <button
-                type="button"
-                onClick={handleOpenAdd}
-                className="min-h-[42px] px-4 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-[0.98] text-slate-950 text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all shadow-md shadow-sky-950/30"
-              >
-                <Plus className="w-4 h-4" />
-                <span>{t.addGuardButton}</span>
-              </button>
+            {/* Quick Actions: Add & Bulk Add (Admin-only when Supabase enabled) */}
+            {canEdit && (
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={handleOpenAdd}
+                  className="min-h-[42px] px-4 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-[0.98] text-slate-950 text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all shadow-md shadow-sky-950/30"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>{t.addGuardButton}</span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setBulkText('');
-                  setBulkNotice(null);
-                  setBulkDefaultType('AGENCY');
-                  setIsBulkModalOpen(true);
-                }}
-                className="min-h-[42px] px-4 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-[0.98] border border-slate-700 text-slate-200 text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all"
-              >
-                <FileText className="w-4 h-4 text-sky-400" />
-                <span>{t.bulkAddButton}</span>
-              </button>
-            </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBulkText('');
+                    setBulkNotice(null);
+                    setBulkDefaultType('AGENCY');
+                    setIsBulkModalOpen(true);
+                  }}
+                  className="min-h-[42px] px-4 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-[0.98] border border-slate-700 text-slate-200 text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all"
+                >
+                  <FileText className="w-4 h-4 text-sky-400" />
+                  <span>{t.bulkAddButton}</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Live Staff Category Distribution Cards (HR, DW, AGENCY, Total) */}
@@ -469,7 +539,7 @@ export function GuardsDirectoryView({
                             {t.callButton}
                           </span>
                         </a>
-                      ) : (
+                      ) : canEdit ? (
                         <button
                           type="button"
                           onClick={() => handleOpenEdit(guard)}
@@ -478,6 +548,10 @@ export function GuardsDirectoryView({
                           <Plus className="w-3.5 h-3.5 text-sky-400 shrink-0" />
                           <span className="truncate">{t.addPhone}</span>
                         </button>
+                      ) : (
+                        <span className="min-h-[38px] flex-1 sm:flex-initial w-36 max-w-[155px] px-3 rounded-xl bg-slate-800/40 border border-slate-800 text-slate-500 text-xs font-medium inline-flex items-center justify-center shrink-0">
+                          <span className="truncate">{t.noPhoneLabel}</span>
+                        </span>
                       )}
 
                       {/* Guard Type Box - Immediately Beside CALL Box, approximately single width */}
@@ -490,28 +564,33 @@ export function GuardsDirectoryView({
                       </div>
                     </div>
 
-                    {/* Edit & Delete actions */}
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenEdit(guard)}
-                        title={t.editGuardTooltip}
-                        aria-label={`${t.editGuardTooltip} ${guard.name}`}
-                        className="min-w-[36px] min-h-[36px] rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800 flex items-center justify-center transition-colors"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
+                    {/* Edit & Delete actions (Admin-only when Supabase enabled) */}
+                    {canEdit && (
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEdit(guard)}
+                          title={t.editGuardTooltip}
+                          aria-label={`${t.editGuardTooltip} ${guard.name}`}
+                          className="min-w-[36px] min-h-[36px] rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800 flex items-center justify-center transition-colors"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
 
-                      <button
-                        type="button"
-                        onClick={() => setDeletingGuard(guard)}
-                        title={t.deleteGuardTooltip}
-                        aria-label={`${t.deleteGuardTooltip} ${guard.name}`}
-                        className="min-w-[36px] min-h-[36px] rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center transition-colors"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDeleteError(null);
+                            setDeletingGuard(guard);
+                          }}
+                          title={t.deleteGuardTooltip}
+                          aria-label={`${t.deleteGuardTooltip} ${guard.name}`}
+                          className="min-w-[36px] min-h-[36px] rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
               );
@@ -546,7 +625,7 @@ export function GuardsDirectoryView({
       </div>
 
       {/* Individual Add / Edit Guard Modal */}
-      {(isAddModalOpen || editingGuard) && (
+      {canEdit && (isAddModalOpen || editingGuard) && (
         <div
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
           role="dialog"
@@ -568,11 +647,12 @@ export function GuardsDirectoryView({
               </h2>
               <button
                 type="button"
+                disabled={isSubmitting}
                 onClick={() => {
                   setIsAddModalOpen(false);
                   setEditingGuard(null);
                 }}
-                className="min-w-[36px] min-h-[36px] rounded-lg text-slate-400 hover:text-white flex items-center justify-center"
+                className="min-w-[36px] min-h-[36px] rounded-lg text-slate-400 hover:text-white disabled:opacity-50 flex items-center justify-center"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -677,19 +757,22 @@ export function GuardsDirectoryView({
               <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-2">
                 <button
                   type="button"
+                  disabled={isSubmitting}
                   onClick={() => {
                     setIsAddModalOpen(false);
                     setEditingGuard(null);
                   }}
-                  className="min-h-[44px] px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium transition-colors"
+                  className="min-h-[44px] px-4 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-300 text-sm font-medium transition-colors"
                 >
                   {t.cancel}
                 </button>
                 <button
                   type="submit"
-                  className="min-h-[44px] px-5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-sm font-semibold transition-colors"
+                  disabled={isSubmitting}
+                  className="min-h-[44px] px-5 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-950 text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
                 >
-                  {editingGuard ? t.saveChangesButton : t.saveGuardButton}
+                  {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                  <span>{editingGuard ? t.saveChangesButton : t.saveGuardButton}</span>
                 </button>
               </div>
             </form>
@@ -698,7 +781,7 @@ export function GuardsDirectoryView({
       )}
 
       {/* Bulk Add Guards Modal */}
-      {isBulkModalOpen && (
+      {canEdit && isBulkModalOpen && (
         <div
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
           role="dialog"
@@ -716,8 +799,9 @@ export function GuardsDirectoryView({
               </h2>
               <button
                 type="button"
+                disabled={isSubmitting}
                 onClick={() => setIsBulkModalOpen(false)}
-                className="min-w-[36px] min-h-[36px] rounded-lg text-slate-400 hover:text-white flex items-center justify-center"
+                className="min-w-[36px] min-h-[36px] rounded-lg text-slate-400 hover:text-white disabled:opacity-50 flex items-center justify-center"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -791,17 +875,19 @@ export function GuardsDirectoryView({
               <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-2">
                 <button
                   type="button"
+                  disabled={isSubmitting}
                   onClick={() => setIsBulkModalOpen(false)}
-                  className="min-h-[44px] px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium transition-colors"
+                  className="min-h-[44px] px-4 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-300 text-sm font-medium transition-colors"
                 >
                   {t.cancel}
                 </button>
                 <button
                   type="submit"
-                  disabled={detectedBulkCount === 0}
-                  className="min-h-[44px] px-5 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-slate-950 text-sm font-semibold transition-colors"
+                  disabled={detectedBulkCount === 0 || isSubmitting}
+                  className="min-h-[44px] px-5 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-slate-950 text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
                 >
-                  {t.bulkAddSubmitButton(detectedBulkCount)}
+                  {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                  <span>{t.bulkAddSubmitButton(detectedBulkCount)}</span>
                 </button>
               </div>
             </form>
@@ -810,7 +896,7 @@ export function GuardsDirectoryView({
       )}
 
       {/* Delete Guard Confirmation Modal */}
-      {deletingGuard && (
+      {canEdit && deletingGuard && (
         <div
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
           role="dialog"
@@ -835,6 +921,13 @@ export function GuardsDirectoryView({
               </div>
             </div>
 
+            {deleteError && (
+              <div className="px-3.5 py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-200 text-xs flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{deleteError}</span>
+              </div>
+            )}
+
             <div className="rounded-xl bg-[#0B0F17] border border-slate-800 p-3.5 text-xs text-slate-300 space-y-1">
               <p>{t.deleteGuardConfirmMessage(deletingGuard.name)}</p>
               <div className="inline-block mt-1">
@@ -851,17 +944,25 @@ export function GuardsDirectoryView({
             <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-1">
               <button
                 type="button"
-                onClick={() => setDeletingGuard(null)}
-                className="min-h-[44px] px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium transition-colors"
+                disabled={isSubmitting}
+                onClick={() => {
+                  setDeleteError(null);
+                  setDeletingGuard(null);
+                }}
+                className="min-h-[44px] px-4 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-300 text-sm font-medium transition-colors"
               >
                 {t.cancel}
               </button>
               <button
                 type="button"
-                onClick={handleConfirmDelete}
-                className="min-h-[44px] px-5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold transition-colors shadow-md shadow-rose-950/30"
+                disabled={isSubmitting}
+                onClick={() => {
+                  void handleConfirmDelete();
+                }}
+                className="min-h-[44px] px-5 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors shadow-md shadow-rose-950/30"
               >
-                {t.deleteGuardButton}
+                {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>{t.deleteGuardButton}</span>
               </button>
             </div>
           </div>

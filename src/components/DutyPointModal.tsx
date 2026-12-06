@@ -7,6 +7,10 @@ import {
   MARKER_COLORS,
   getMarkerTextColor,
 } from '../data/sampleDutyPoints';
+import {
+  type DutyPointMutationResult,
+  type DutyPointsBatchResult,
+} from '../hooks/useDutyPoints';
 import { translateCategory, translateStatus } from '../i18n/translations';
 import {
   DutyCategory,
@@ -27,8 +31,8 @@ interface DutyPointModalProps {
   onSave: (
     data: DutyPointInput,
     editingId?: string
-  ) => { ok: true } | { ok: false; error: string };
-  onDelete?: (id: string) => void;
+  ) => Promise<DutyPointMutationResult> | DutyPointMutationResult;
+  onDelete?: (id: string) => Promise<DutyPointsBatchResult> | DutyPointsBatchResult | void;
   onRequestMapPick: (currentDraft: DutyPointInput) => void;
   onClose: () => void;
 }
@@ -60,6 +64,7 @@ export function DutyPointModal({
   const [nightInstructions, setNightInstructions] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLocatingGps, setIsLocatingGps] = useState(false);
   const [gpsFeedback, setGpsFeedback] = useState<
     | { type: 'success'; accuracy: number }
@@ -71,6 +76,7 @@ export function DutyPointModal({
     if (!isOpen) return;
     setError(null);
     setConfirmDelete(false);
+    setIsSubmitting(false);
     setIsLocatingGps(false);
     setGpsFeedback(null);
 
@@ -198,8 +204,10 @@ export function DutyPointModal({
     });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
+
     const latTrim = latInput.trim();
     const lngTrim = lngInput.trim();
     if ((latTrim && !lngTrim) || (!latTrim && lngTrim)) {
@@ -215,12 +223,35 @@ export function DutyPointModal({
       return;
     }
 
-    const res = onSave(buildDraft(), editingPoint?.id);
-    if (res.ok === false) {
-      setError(res.error);
-      return;
+    setIsSubmitting(true);
+    setError(null);
+    try {
+      const res = await onSave(buildDraft(), editingPoint?.id);
+      if (res.ok === false) {
+        setError(res.error);
+        return;
+      }
+      onClose();
+    } finally {
+      setIsSubmitting(false);
     }
-    onClose();
+  };
+
+  const handleDeleteConfirmed = async () => {
+    if (!editingPoint || !onDelete || isSubmitting) return;
+    setIsSubmitting(true);
+    setError(null);
+    try {
+      const res = await onDelete(editingPoint.id);
+      if (res && res.ok === false) {
+        setError(res.error);
+        setConfirmDelete(false);
+        return;
+      }
+      onClose();
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -255,9 +286,10 @@ export function DutyPointModal({
 
           <button
             type="button"
+            disabled={isSubmitting}
             onClick={onClose}
             aria-label={t.closeModalAria}
-            className="min-w-[44px] min-h-[44px] -mr-2 rounded-xl flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            className="min-w-[44px] min-h-[44px] -mr-2 rounded-xl flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 disabled:opacity-50 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -591,8 +623,9 @@ export function DutyPointModal({
               !confirmDelete ? (
                 <button
                   type="button"
+                  disabled={isSubmitting}
                   onClick={() => setConfirmDelete(true)}
-                  className="min-h-[44px] px-3.5 rounded-xl text-rose-400 hover:bg-rose-500/10 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors"
+                  className="min-h-[44px] px-3.5 rounded-xl text-rose-400 hover:bg-rose-500/10 disabled:opacity-50 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <Trash2 className="w-4 h-4" />
                   <span>{t.deletePoint}</span>
@@ -601,18 +634,20 @@ export function DutyPointModal({
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
+                    disabled={isSubmitting}
                     onClick={() => {
-                      onDelete(editingPoint.id);
-                      onClose();
+                      void handleDeleteConfirmed();
                     }}
-                    className="min-h-[44px] px-3.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-semibold transition-colors"
+                    className="min-h-[44px] px-3.5 rounded-xl bg-rose-500 hover:bg-rose-400 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors"
                   >
-                    {t.confirmDelete}
+                    {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    <span>{t.confirmDelete}</span>
                   </button>
                   <button
                     type="button"
+                    disabled={isSubmitting}
                     onClick={() => setConfirmDelete(false)}
-                    className="min-h-[44px] px-3 rounded-xl bg-slate-800 text-slate-300 text-xs font-medium"
+                    className="min-h-[44px] px-3 rounded-xl bg-slate-800 text-slate-300 text-xs font-medium disabled:opacity-50"
                   >
                     {t.cancel}
                   </button>
@@ -625,16 +660,19 @@ export function DutyPointModal({
             <div className="flex items-center gap-2.5 sm:ml-auto">
               <button
                 type="button"
+                disabled={isSubmitting}
                 onClick={onClose}
-                className="min-h-[44px] flex-1 sm:flex-initial px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium transition-colors"
+                className="min-h-[44px] flex-1 sm:flex-initial px-4 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 text-sm font-medium transition-colors"
               >
                 {t.cancel}
               </button>
               <button
                 type="submit"
-                className="min-h-[44px] flex-1 sm:flex-initial px-5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-sm font-semibold transition-colors"
+                disabled={isSubmitting}
+                className="min-h-[44px] flex-1 sm:flex-initial px-5 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-950 text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
               >
-                {editingPoint ? t.saveChanges : t.addPoint}
+                {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>{editingPoint ? t.saveChanges : t.addPoint}</span>
               </button>
             </div>
           </div>

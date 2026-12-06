@@ -96,6 +96,7 @@ interface UserLocationState {
 
 interface CampusSatelliteMapProps {
   dutyPoints: DutyPoint[];
+  canEdit?: boolean;
   selectedPointId: string | null;
   onSelectPoint: (id: string | null) => void;
   onEditPoint: (point: DutyPoint) => void;
@@ -368,6 +369,7 @@ function buildDutyPointPopupElement(
   point: DutyPoint,
   language: Language,
   t: TranslationBundle,
+  canEdit: boolean,
   onEdit: (point: DutyPoint) => void
 ): HTMLElement {
   const container = document.createElement('div');
@@ -422,7 +424,7 @@ function buildDutyPointPopupElement(
     container.appendChild(notesEl);
   }
 
-  // Footer coordinates + Edit button
+  // Footer coordinates + Edit button (Admin-only when Supabase enabled)
   const footer = document.createElement('div');
   footer.className =
     'pt-1.5 border-t border-slate-800 flex items-center justify-between gap-2 text-[10px] font-mono tabular-nums text-emerald-400';
@@ -432,18 +434,21 @@ function buildDutyPointPopupElement(
     coordSpan.textContent = `${point.gps!.lat!.toFixed(5)}, ${point.gps!.lng!.toFixed(5)}`;
   }
 
-  const editBtn = document.createElement('button');
-  editBtn.type = 'button';
-  editBtn.className =
-    'px-2 py-1 rounded bg-sky-500 hover:bg-sky-400 text-slate-950 font-sans font-semibold text-[11px] cursor-pointer';
-  editBtn.textContent = t.edit;
-  editBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    onEdit(point);
-  });
-
   footer.appendChild(coordSpan);
-  footer.appendChild(editBtn);
+
+  if (canEdit) {
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className =
+      'px-2 py-1 rounded bg-sky-500 hover:bg-sky-400 text-slate-950 font-sans font-semibold text-[11px] cursor-pointer';
+    editBtn.textContent = t.edit;
+    editBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      onEdit(point);
+    });
+    footer.appendChild(editBtn);
+  }
+
   container.appendChild(footer);
 
   return container;
@@ -596,6 +601,7 @@ async function fetchOsmRoute(
 
 export function CampusSatelliteMap({
   dutyPoints,
+  canEdit = true,
   selectedPointId,
   onSelectPoint,
   onEditPoint,
@@ -970,7 +976,7 @@ export function CampusSatelliteMap({
       });
 
       const existingMarker = dutyMarkersRef.current[point.id];
-      const popupEl = buildDutyPointPopupElement(point, language, t, (pt) =>
+      const popupEl = buildDutyPointPopupElement(point, language, t, canEdit, (pt) =>
         onEditPointRef.current(pt)
       );
 
@@ -1037,6 +1043,7 @@ export function CampusSatelliteMap({
     showAllLabels,
     language,
     t,
+    canEdit,
     handleDutyMarkerClick,
   ]);
 
@@ -2101,8 +2108,8 @@ export function CampusSatelliteMap({
                 </button>
               </div>
 
-              {/* Pending GPS Helper Strip */}
-              {pendingGpsPoints.length > 0 && (
+              {/* Pending GPS Helper Strip (Admin-only when Supabase enabled) */}
+              {canEdit && pendingGpsPoints.length > 0 && (
                 <div className="pointer-events-auto rounded-xl bg-[#131924]/92 backdrop-blur-md border border-slate-700/80 shadow-lg overflow-hidden">
                   <button
                     type="button"
@@ -2776,6 +2783,7 @@ export function CampusSatelliteMap({
                     </button>
                   </>
                 ) : (
+                  canEdit &&
                   onQuickPickGps && (
                     <button
                       type="button"
@@ -2787,14 +2795,16 @@ export function CampusSatelliteMap({
                     </button>
                   )
                 )}
-                <button
-                  type="button"
-                  onClick={() => onEditPoint(selectedPoint)}
-                  className="min-h-[42px] px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
-                >
-                  <Pencil className="w-3.5 h-3.5 text-sky-400" />
-                  <span>{t.edit}</span>
-                </button>
+                {canEdit && (
+                  <button
+                    type="button"
+                    onClick={() => onEditPoint(selectedPoint)}
+                    className="min-h-[42px] px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                  >
+                    <Pencil className="w-3.5 h-3.5 text-sky-400" />
+                    <span>{t.edit}</span>
+                  </button>
+                )}
               </div>
             </div>
           </div>

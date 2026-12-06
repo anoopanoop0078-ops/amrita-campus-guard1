@@ -9,6 +9,7 @@ interface DutyPointsListProps {
   dutyPoints: DutyPoint[];
   maxCapacity: number;
   canAddMore: boolean;
+  canEdit?: boolean;
   searchQuery: string;
   onSearchChange: (q: string) => void;
   onSelectPoint: (pointId: string) => void;
@@ -21,6 +22,7 @@ export function DutyPointsList({
   dutyPoints,
   maxCapacity,
   canAddMore,
+  canEdit = true,
   searchQuery,
   onSearchChange,
   onSelectPoint,
@@ -64,15 +66,17 @@ export function DutyPointsList({
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={onAddPoint}
-            disabled={!canAddMore}
-            className="min-h-[44px] px-3.5 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-slate-950 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
-          >
-            <Plus className="w-4 h-4" />
-            <span>{t.addPoint}</span>
-          </button>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={onAddPoint}
+              disabled={!canAddMore}
+              className="min-h-[44px] px-3.5 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-slate-950 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{t.addPoint}</span>
+            </button>
+          )}
         </div>
 
         {/* Search Input */}
@@ -202,18 +206,20 @@ export function DutyPointsList({
                   <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-sky-400 shrink-0 transition-colors" />
                 </button>
 
-                {/* Row Actions */}
-                <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => onEditPoint(point)}
-                    aria-label={t.editPointAria(point.name)}
-                    title={t.editDutyPointTitle}
-                    className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-slate-300 hover:text-white hover:bg-slate-800 transition-colors"
-                  >
-                    <Pencil className="w-4 h-4" />
-                  </button>
-                </div>
+                {/* Row Actions (Admin-only when Supabase enabled) */}
+                {canEdit && (
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onEditPoint(point)}
+                      aria-label={t.editPointAria(point.name)}
+                      title={t.editDutyPointTitle}
+                      className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-slate-300 hover:text-white hover:bg-slate-800 transition-colors"
+                    >
+                      <Pencil className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
               </div>
             ))}
           </div>

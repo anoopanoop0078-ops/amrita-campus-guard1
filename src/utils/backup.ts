@@ -333,10 +333,7 @@ export function validateImportedBackup(
             : `Duty point #${p.number} ("${p.name}") has an invalid GPS longitude.`,
         };
       }
-      normalizedGps = {
-        lat: typeof lat === "number" ? lat : null,
-        lng: typeof lng === "number" ? lng : null,
-      };
+      normalizedGps = { lat: typeof lat === "number" ? lat : null, lng: typeof lng === "number" ? lng : null };
     }
 
     const shift = typeof p.shift === 'string' && p.shift.trim() ? p.shift : 'Day Shift';

@@ -480,6 +480,47 @@ export const TRANSLATIONS = {
     countTotal: (count: number) => `Total: ${count}`,
     addPhone: 'Add Phone',
     bulkDefaultTypeLabel: 'Default Guard Type for Batch',
+
+    // Supabase Admin Access & Cloud Sync
+    adminAccessTitle: 'Admin Access (Staff View)',
+    adminActiveTitle: 'Admin Mode Active',
+    adminSignedInAs: (email: string) =>
+      email ? `Signed in as ${email}` : 'Signed in as Campus Security Admin',
+    staffReadOnlyNotice:
+      'Staff can view all duty points, GPS navigation, and guard contacts. Admin sign-in is required to make changes.',
+    adminSignInButton: 'Admin Sign In',
+    adminSigningInButton: 'Signing In...',
+    adminSignOutButton: 'Sign Out',
+    adminSignInModalTitle: 'Admin Sign In',
+    adminSignInModalSubtitle:
+      'Sign in with your authorized Admin account to add, edit, delete, or restore shared campus data.',
+    adminEmailLabel: 'Admin Email',
+    adminEmailPlaceholder: 'admin@example.com',
+    adminPasswordLabel: 'Password',
+    adminPasswordPlaceholder: 'Enter admin password',
+    adminSignInFailed: 'Admin sign-in failed. Please check your email and password.',
+    cloudEmptySyncHint: (points: number, guards: number) =>
+      `Shared cloud database is currently empty. Sync your local ${points} duty points and ${guards} guards to Supabase.`,
+    cloudManualSyncHint: (points: number, guards: number) =>
+      `Push current ${points} duty points and ${guards} guards to shared Supabase database.`,
+    cloudSyncButton: 'Sync Local Data to Cloud',
+    cloudSyncingButton: 'Syncing to Cloud...',
+    cloudSyncSuccess: (points: number, guards: number) =>
+      `Synced ${points} duty points and ${guards} guards to the shared cloud database.`,
+    supabaseOfflineWriteError:
+      'You are offline. Changes cannot be saved until your internet connection is restored.',
+    supabaseMissingRpcError:
+      'Required Supabase restore function is not installed in the database yet. Ask your admin to run the required SQL.',
+    supabaseAdminRequiredError:
+      'Admin sign-in is required to add, edit, delete, or restore data.',
+    supabaseDuplicatePointError:
+      'A duty point with this number or ID already exists in the shared database.',
+    supabaseDuplicateRecordError:
+      'This record already exists in the shared database.',
+    supabaseGenericWriteError:
+      'Could not save changes to the shared database. Please try again.',
+    supabaseConflictError:
+      'This record was updated elsewhere. Latest cloud data has been refreshed—please review and try again.',
   },
 
   ml: {
@@ -896,6 +937,47 @@ export const TRANSLATIONS = {
     countTotal: (count: number) => `ആകെ: ${count}`,
     addPhone: 'ഫോൺ ചേർക്കുക',
     bulkDefaultTypeLabel: 'ഈ ബാച്ചിനുള്ള വിഭാഗം',
+
+    // Supabase Admin Access & Cloud Sync
+    adminAccessTitle: 'അഡ്മിൻ പ്രവേശനം (സ്റ്റാഫ് വ്യൂ)',
+    adminActiveTitle: 'അഡ്മിൻ മോഡ് സജീവമാണ്',
+    adminSignedInAs: (email: string) =>
+      email ? `${email} ആയി പ്രവേശിച്ചു` : 'ക്യാമ്പസ് സെക്യൂരിറ്റി അഡ്മിനായി പ്രവേശിച്ചു',
+    staffReadOnlyNotice:
+      'സ്റ്റാഫിന് എല്ലാ ഡ്യൂട്ടി പോയിന്റുകളും GPS നാവിഗേഷനും ഗാർഡ് നമ്പറുകളും കാണാം. മാറ്റങ്ങൾ വരുത്താൻ അഡ്മിൻ സൈൻ ഇൻ ആവശ്യമാണ്.',
+    adminSignInButton: 'അഡ്മിൻ സൈൻ ഇൻ',
+    adminSigningInButton: 'സൈൻ ഇൻ ചെയ്യുന്നു...',
+    adminSignOutButton: 'സൈൻ ഔട്ട്',
+    adminSignInModalTitle: 'അഡ്മിൻ സൈൻ ഇൻ',
+    adminSignInModalSubtitle:
+      'പങ്കിട്ട ക്യാമ്പസ് ഡാറ്റ ചേർക്കാനും തിരുത്താനും ഇല്ലാതാക്കാനും റീസ്റ്റോർ ചെയ്യാനും അംഗീകൃത അഡ്മിൻ അക്കൗണ്ട് ഉപയോഗിച്ച് പ്രവേശിക്കുക.',
+    adminEmailLabel: 'അഡ്മിൻ ഇമെയിൽ',
+    adminEmailPlaceholder: 'admin@example.com',
+    adminPasswordLabel: 'പാസ്‌വേഡ്',
+    adminPasswordPlaceholder: 'അഡ്മിൻ പാസ്‌വേഡ് നൽകുക',
+    adminSignInFailed: 'അഡ്മിൻ സൈൻ ഇൻ പരാജയപ്പെട്ടു. ഇമെയിലും പാസ്‌വേഡും പരിശോധിക്കുക.',
+    cloudEmptySyncHint: (points: number, guards: number) =>
+      `ക്ലൗഡ് ഡാറ്റാബേസ് നിലവിൽ ശൂന്യമാണ്. ലോക്കലിലുള്ള ${points} ഡ്യൂട്ടി പോയിന്റുകളും ${guards} ഗാർഡുകളെയും Supabase-ലേക്ക് സിങ്ക് ചെയ്യുക.`,
+    cloudManualSyncHint: (points: number, guards: number) =>
+      `നിലവിലുള്ള ${points} ഡ്യൂട്ടി പോയിന്റുകളും ${guards} ഗാർഡുകളെയും പങ്കിട്ട Supabase ഡാറ്റാബേസിലേക്ക് അപ്‌ലോഡ് ചെയ്യുക.`,
+    cloudSyncButton: 'ലോക്കൽ ഡാറ്റ ക്ലൗഡിലേക്ക് സിങ്ക് ചെയ്യുക',
+    cloudSyncingButton: 'ക്ലൗഡിലേക്ക് സിങ്ക് ചെയ്യുന്നു...',
+    cloudSyncSuccess: (points: number, guards: number) =>
+      `${points} ഡ്യൂട്ടി പോയിന്റുകളും ${guards} ഗാർഡുകളെയും പങ്കിട്ട ക്ലൗഡ് ഡാറ്റാബേസിലേക്ക് സിങ്ക് ചെയ്തു.`,
+    supabaseOfflineWriteError:
+      'നിങ്ങൾ ഇപ്പോൾ ഓഫ്‌ലൈൻ ആണ്. ഇന്റർനെറ്റ് കണക്ഷൻ ലഭ്യമാകുന്നതുവരെ മാറ്റങ്ങൾ സേവ് ചെയ്യാൻ കഴിയില്ല.',
+    supabaseMissingRpcError:
+      'ആവശ്യമായ Supabase റീസ്റ്റോർ ഫംഗ്ഷൻ ഡാറ്റാബേസിൽ ഇതുവരെ സജ്ജമാക്കിയിട്ടില്ല. ദയവായി ആവശ്യമായ SQL പ്രവർത്തിപ്പിക്കുക.',
+    supabaseAdminRequiredError:
+      'ഡാറ്റ ചേർക്കാനും തിരുത്താനും ഇല്ലാതാക്കാനും റീസ്റ്റോർ ചെയ്യാനും അഡ്മിൻ സൈൻ ഇൻ ആവശ്യമാണ്.',
+    supabaseDuplicatePointError:
+      'ഈ നമ്പറിലോ ഐഡിയിലോ ഉള്ള ഡ്യൂട്ടി പോയിന്റ് ഇതിനകം ഡാറ്റാബേസിൽ നിലവിലുണ്ട്.',
+    supabaseDuplicateRecordError:
+      'ഈ വിവരം ഇതിനകം പങ്കിട്ട ഡാറ്റാബേസിൽ നിലവിലുണ്ട്.',
+    supabaseGenericWriteError:
+      'പങ്കിട്ട ഡാറ്റാബേസിലേക്ക് മാറ്റങ്ങൾ സേവ് ചെയ്യാനായില്ല. ദയവായി വീണ്ടും ശ്രമിക്കുക.',
+    supabaseConflictError:
+      'ഈ വിവരം മറ്റൊരിടത്ത് നിന്ന് പുതുക്കിയിട്ടുണ്ട്. ഏറ്റവും പുതിയ ക്ലൗഡ് ഡാറ്റ ലോഡ് ചെയ്തിരിക്കുന്നു — പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
   },
 } as const;
 

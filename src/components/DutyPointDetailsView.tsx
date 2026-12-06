@@ -13,6 +13,7 @@ import { type DutyPoint, hasValidGps } from '../types/duty';
 
 interface DutyPointDetailsViewProps {
   point: DutyPoint;
+  canEdit?: boolean;
   onBack: () => void;
   onShowInMap: (pointId: string) => void;
   onEditPoint: (point: DutyPoint) => void;
@@ -22,6 +23,7 @@ type DutyMode = 'day' | 'night';
 
 export function DutyPointDetailsView({
   point,
+  canEdit = true,
   onBack,
   onShowInMap,
   onEditPoint,
@@ -100,14 +102,16 @@ export function DutyPointDetailsView({
             <span>{t.back}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => onEditPoint(point)}
-            className="min-h-[44px] px-3.5 rounded-xl bg-[#131924] hover:bg-slate-800 border border-slate-800 text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition-colors"
-          >
-            <Pencil className="w-3.5 h-3.5 text-sky-400" />
-            <span>{t.editPoint}</span>
-          </button>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={() => onEditPoint(point)}
+              className="min-h-[44px] px-3.5 rounded-xl bg-[#131924] hover:bg-slate-800 border border-slate-800 text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition-colors"
+            >
+              <Pencil className="w-3.5 h-3.5 text-sky-400" />
+              <span>{t.editPoint}</span>
+            </button>
+          )}
         </div>
 
         {/* Prominent Duty Point Header Card (saved Duty Point name & instructions preserved untouched) */}
@@ -230,13 +234,15 @@ export function DutyPointDetailsView({
                 </h2>
               </div>
 
-              <button
-                type="button"
-                onClick={() => onEditPoint(point)}
-                className="text-xs font-medium text-sky-400 hover:text-sky-300"
-              >
-                {t.edit}
-              </button>
+              {canEdit && (
+                <button
+                  type="button"
+                  onClick={() => onEditPoint(point)}
+                  className="text-xs font-medium text-sky-400 hover:text-sky-300"
+                >
+                  {t.edit}
+                </button>
+              )}
             </div>
 
             {activeInstructions.text ? (
@@ -259,13 +265,15 @@ export function DutyPointDetailsView({
                     point.name
                   )}
                 </p>
-                <button
-                  type="button"
-                  onClick={() => onEditPoint(point)}
-                  className="text-xs font-semibold text-sky-400 hover:text-sky-300"
-                >
-                  {t.addShiftInstructionsButton(selectedDuty === 'day')}
-                </button>
+                {canEdit && (
+                  <button
+                    type="button"
+                    onClick={() => onEditPoint(point)}
+                    className="text-xs font-semibold text-sky-400 hover:text-sky-300"
+                  >
+                    {t.addShiftInstructionsButton(selectedDuty === 'day')}
+                  </button>
+                )}
               </div>
             )}
           </section>
