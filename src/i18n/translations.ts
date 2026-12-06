@@ -175,6 +175,7 @@ export const TRANSLATIONS = {
       'Tap any checkpoint to view Day & Night duty details',
     viewFullList: 'View full list',
     showAllLocations: (count: number) => `Show all ${count} locations`,
+    showAllPoints: 'Show All Points',
     gpsAvailable: 'GPS Available',
     gpsPending: 'GPS Pending',
 
@@ -629,6 +630,7 @@ export const TRANSLATIONS = {
       'പകൽ, രാത്രി ഡ്യൂട്ടി വിവരങ്ങൾ കാണാൻ ഏതെങ്കിലും പോയിന്റിൽ ടാപ്പ് ചെയ്യുക',
     viewFullList: 'മുഴുവൻ പട്ടിക കാണുക',
     showAllLocations: (count: number) => `എല്ലാ ${count} സ്ഥലങ്ങളും കാണിക്കുക`,
+    showAllPoints: 'എല്ലാ പോയിന്റുകളും കാണിക്കുക',
     gpsAvailable: 'GPS ലഭ്യമാണ്',
     gpsPending: 'GPS കാത്തിരിക്കുന്നു',
 

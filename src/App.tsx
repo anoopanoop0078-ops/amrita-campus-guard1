@@ -11,6 +11,7 @@ import { DutyPointsList } from './components/DutyPointsList';
 import { GuardsDirectoryView } from './components/GuardsDirectoryView';
 import { HomeView } from './components/HomeView';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { WaveBorder } from './components/WaveBorder';
 import { useAuth } from './context/AuthContext';
 import { useLanguage } from './context/LanguageContext';
 import {
@@ -358,91 +359,95 @@ export default function App() {
 
   return (
     <div
-      className={`h-[100dvh] w-full flex flex-col bg-[#0B0F17] text-slate-100 overflow-hidden ${
+      className={`h-[100dvh] w-full flex flex-col bg-[#E8F0E9] text-[#1B3124] overflow-hidden ${
         isNavigating ? 'fixed inset-0 overscroll-none' : ''
       }`}
     >
       {/* Compact Top App Bar (hidden during Full-Screen Navigation Mode) */}
       {!isNavigating && (
-        <header className="h-12 lg:h-14 shrink-0 px-3 sm:px-6 bg-[#131924]/95 backdrop-blur-md border-b border-slate-800/90 flex items-center justify-between gap-4 z-30">
-        {/* Zone 1: Brand Logo & Wordmark */}
-        <button
-          type="button"
-          onClick={() => setActiveTab('home')}
-          className="flex items-center gap-2 sm:gap-2.5 min-w-0 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded-lg"
-        >
-          <CampusGuardLogo size="sm" />
-          <span className="font-display font-bold text-[15px] sm:text-lg tracking-tight text-white truncate">
-            {t.appName}
-          </span>
-        </button>
-
-        {/* Zone 2: Desktop Navigation Tabs */}
-        <nav
-          aria-label={t.primaryNavAria}
-          className="hidden lg:flex items-center gap-6 text-sm font-medium"
-        >
-          <button
-            type="button"
-            onClick={() => setActiveTab('home')}
-            className={`py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
-              activeTab === 'home'
-                ? 'border-sky-400 text-white'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            {t.navHome}
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('map')}
-            className={`py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
-              activeTab === 'map'
-                ? 'border-sky-400 text-white'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            {t.navCampusMap}
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('list')}
-            className={`py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
-              activeTab === 'list'
-                ? 'border-sky-400 text-white'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            {t.navDutyPoints(totalCount)}
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('guards')}
-            className={`py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
-              activeTab === 'guards'
-                ? 'border-sky-400 text-white'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            {t.navGuardsCount(totalGuardsCount)}
-          </button>
-        </nav>
-
-        {/* Zone 3: Single Primary Action (Admin-only when Supabase enabled) */}
-        <div className="flex items-center shrink-0">
-          {canEdit && (
+        <>
+          <header className="h-12 lg:h-14 shrink-0 px-3 sm:px-6 bg-[#FAF8F1] text-[#1B3124] flex items-center justify-between gap-4 z-30">
+            {/* Zone 1: Brand Logo & Wordmark */}
             <button
               type="button"
-              onClick={handleStartAdd}
-              disabled={!canAddMore}
-              className="min-h-[38px] sm:min-h-[40px] px-3 sm:px-4 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-slate-950 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+              onClick={() => setActiveTab('home')}
+              className="flex items-center gap-2 sm:gap-2.5 min-w-0 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2D523E] rounded-lg"
             >
-              <Plus className="w-4 h-4" />
-              <span>{t.addPoint}</span>
+              <CampusGuardLogo size="sm" />
+              <span className="font-display font-bold text-[13.5px] sm:text-base lg:text-lg tracking-tight text-[#1B3124] truncate">
+                {t.appName}{' '}
+                <span className="font-semibold text-[#2D523E]">(ACG)</span>
+              </span>
             </button>
-          )}
-        </div>
-      </header>
+
+            {/* Zone 2: Desktop Navigation Tabs */}
+            <nav
+              aria-label={t.primaryNavAria}
+              className="hidden lg:flex items-center gap-6 text-sm font-medium"
+            >
+              <button
+                type="button"
+                onClick={() => setActiveTab('home')}
+                className={`py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+                  activeTab === 'home'
+                    ? 'border-[#2D523E] text-[#1B3124] font-semibold'
+                    : 'border-transparent text-[#4A6655] hover:text-[#1B3124]'
+                }`}
+              >
+                {t.navHome}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('map')}
+                className={`py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+                  activeTab === 'map'
+                    ? 'border-[#2D523E] text-[#1B3124] font-semibold'
+                    : 'border-transparent text-[#4A6655] hover:text-[#1B3124]'
+                }`}
+              >
+                {t.navCampusMap}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('list')}
+                className={`py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+                  activeTab === 'list'
+                    ? 'border-[#2D523E] text-[#1B3124] font-semibold'
+                    : 'border-transparent text-[#4A6655] hover:text-[#1B3124]'
+                }`}
+              >
+                {t.navDutyPoints(totalCount)}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('guards')}
+                className={`py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+                  activeTab === 'guards'
+                    ? 'border-[#2D523E] text-[#1B3124] font-semibold'
+                    : 'border-transparent text-[#4A6655] hover:text-[#1B3124]'
+                }`}
+              >
+                {t.navGuardsCount(totalGuardsCount)}
+              </button>
+            </nav>
+
+            {/* Zone 3: Single Primary Action (Admin-only when Supabase enabled) */}
+            <div className="flex items-center shrink-0">
+              {canEdit && (
+                <button
+                  type="button"
+                  onClick={handleStartAdd}
+                  disabled={!canAddMore}
+                  className="min-h-[38px] sm:min-h-[40px] px-3 sm:px-4 rounded-xl bg-[#2D523E] hover:bg-[#234131] disabled:opacity-40 text-[#FAF8F1] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors shadow-sm"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>{t.addPoint}</span>
+                </button>
+              )}
+            </div>
+          </header>
+          <WaveBorder position="top" className="z-20" />
+        </>
       )}
 
       {/* Main Content Stage */}
@@ -470,7 +475,7 @@ export default function App() {
           <div className="w-full h-full flex">
             {/* Desktop Split-View Sidebar for Immediate Duty List Access (hidden during navigation) */}
             {!isNavigating && (
-              <aside className="hidden lg:block w-[360px] xl:w-[400px] h-full shrink-0 border-r border-slate-800/90">
+              <aside className="hidden lg:block w-[360px] xl:w-[400px] h-full shrink-0 border-r border-[#C8D8CB] bg-[#E8F0E9]">
                 <DutyPointsList
                   compact
                   canEdit={canEdit}
@@ -549,69 +554,81 @@ export default function App() {
         )}
       </main>
 
-      {/* Mobile Bottom Tab Bar (hidden during Full-Screen Navigation Mode) */}
+      {/* Bottom Decorative Wave + Mobile Tab Bar (hidden during Full-Screen Navigation Mode) */}
       {!isNavigating && (
-        <nav
-          aria-label={t.mobileNavAria}
-          className="lg:hidden h-14 pb-safe shrink-0 bg-[#131924]/95 backdrop-blur-md border-t border-slate-800/90 grid grid-cols-4 items-center z-30"
-        >
-          <button
-            type="button"
-            onClick={() => {
-              setIsPickingLocation(false);
-              setActiveTab('home');
-            }}
-            className={`h-full min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
-              activeTab === 'home' ? 'text-sky-400' : 'text-slate-400 hover:text-slate-200'
-            }`}
+        <>
+          <WaveBorder position="bottom" className="z-20" />
+          <div aria-hidden="true" className="hidden lg:block h-1.5 shrink-0 bg-[#FAF8F1]" />
+          <nav
+            aria-label={t.mobileNavAria}
+            className="lg:hidden h-14 pb-safe shrink-0 bg-[#FAF8F1] grid grid-cols-4 items-center z-30"
           >
-            <Home className="w-5 h-5" />
-            <span className="text-[11px] font-medium tracking-tight">{t.navHome}</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                setIsPickingLocation(false);
+                setActiveTab('home');
+              }}
+              className={`h-full min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
+                activeTab === 'home'
+                  ? 'text-[#2D523E] font-semibold'
+                  : 'text-[#5A7564] hover:text-[#1B3124]'
+              }`}
+            >
+              <Home className="w-5 h-5" />
+              <span className="text-[11px] font-medium tracking-tight">{t.navHome}</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('map')}
-            className={`h-full min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
-              activeTab === 'map' ? 'text-sky-400' : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <MapIcon className="w-5 h-5" />
-            <span className="text-[11px] font-medium tracking-tight">{t.navCampusMap}</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('map')}
+              className={`h-full min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
+                activeTab === 'map'
+                  ? 'text-[#2D523E] font-semibold'
+                  : 'text-[#5A7564] hover:text-[#1B3124]'
+              }`}
+            >
+              <MapIcon className="w-5 h-5" />
+              <span className="text-[11px] font-medium tracking-tight">{t.navCampusMap}</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setIsPickingLocation(false);
-              setActiveTab('list');
-            }}
-            className={`h-full min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
-              activeTab === 'list' ? 'text-sky-400' : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <List className="w-5 h-5" />
-            <span className="text-[11px] font-medium tracking-tight">
-              {t.navPointsShort(totalCount)}
-            </span>
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                setIsPickingLocation(false);
+                setActiveTab('list');
+              }}
+              className={`h-full min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
+                activeTab === 'list'
+                  ? 'text-[#2D523E] font-semibold'
+                  : 'text-[#5A7564] hover:text-[#1B3124]'
+              }`}
+            >
+              <List className="w-5 h-5" />
+              <span className="text-[11px] font-medium tracking-tight">
+                {t.navPointsShort(totalCount)}
+              </span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setIsPickingLocation(false);
-              setActiveTab('guards');
-            }}
-            className={`h-full min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
-              activeTab === 'guards' ? 'text-sky-400' : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <Users className="w-5 h-5" />
-            <span className="text-[11px] font-medium tracking-tight">
-              {t.navGuardsShort(totalGuardsCount)}
-            </span>
-          </button>
-        </nav>
+            <button
+              type="button"
+              onClick={() => {
+                setIsPickingLocation(false);
+                setActiveTab('guards');
+              }}
+              className={`h-full min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
+                activeTab === 'guards'
+                  ? 'text-[#2D523E] font-semibold'
+                  : 'text-[#5A7564] hover:text-[#1B3124]'
+              }`}
+            >
+              <Users className="w-5 h-5" />
+              <span className="text-[11px] font-medium tracking-tight">
+                {t.navGuardsShort(totalGuardsCount)}
+              </span>
+            </button>
+          </nav>
+        </>
       )}
 
       {/* Add / Edit Duty Point Modal */}

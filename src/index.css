@@ -9,8 +9,8 @@
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #0B0F17;
-    color: #F1F5F9;
+    background-color: #E8F0E9;
+    color: #1B3124;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -24,11 +24,7 @@
 }
 
 .hero-title-outline {
-  -webkit-text-stroke: 2px #000000;
-  paint-order: stroke fill;
-  text-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.85),
-    0 1px 2px rgba(0, 0, 0, 0.95);
+  text-shadow: 0 1px 1px rgba(250, 248, 241, 0.9);
 }
 
 .pb-safe {
@@ -39,28 +35,37 @@
   padding-top: env(safe-area-inset-top, 0px);
 }
 
-/* Custom sleek dark scrollbar */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Custom sleek botanical light scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0B0F17;
+  background: #E8F0E9;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #243044;
+  background: #B8CBBF;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: #89A594;
 }
 
-/* Leaflet map & dark-theme popup adjustments */
+/* Leaflet map & Cream/Sage popup adjustments */
 .leaflet-container {
-  background: #070b12;
+  background: #E8F0E9;
   font-family: var(--font-sans);
 }
 
@@ -70,11 +75,11 @@
 }
 
 .campus-leaflet-popup .leaflet-popup-content-wrapper {
-  background: #131924;
-  color: #f1f5f9;
-  border: 1px solid rgba(51, 65, 85, 0.85);
-  border-radius: 0.75rem;
-  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.6);
+  background: #FAF8F1;
+  color: #1B3124;
+  border: 1px solid #C4D4C7;
+  border-radius: 0.875rem;
+  box-shadow: 0 14px 30px -6px rgba(27, 49, 36, 0.22);
   padding: 0;
 }
 
@@ -84,12 +89,12 @@
 }
 
 .campus-leaflet-popup .leaflet-popup-tip {
-  background: #131924;
-  border: 1px solid rgba(51, 65, 85, 0.85);
+  background: #FAF8F1;
+  border: 1px solid #C4D4C7;
 }
 
 .campus-leaflet-popup .leaflet-popup-close-button {
-  color: #94a3b8;
+  color: #4A6655;
   top: 6px;
   right: 6px;
   width: 24px;
@@ -100,18 +105,25 @@
 }
 
 .campus-leaflet-popup .leaflet-popup-close-button:hover {
-  color: #ffffff;
+  color: #1B3124;
 }
 
 .leaflet-control-attribution {
-  background: rgba(11, 15, 23, 0.78) !important;
-  color: #94a3b8 !important;
+  background: rgba(250, 248, 241, 0.9) !important;
+  color: #4A6655 !important;
   font-size: 10px !important;
   padding: 2px 6px !important;
   border-top-right-radius: 6px;
 }
 
 .leaflet-control-attribution a {
-  color: #7dd3fc !important;
+  color: #2D523E !important;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
