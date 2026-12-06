@@ -11,7 +11,6 @@ import { DutyPointsList } from './components/DutyPointsList';
 import { GuardsDirectoryView } from './components/GuardsDirectoryView';
 import { HomeView } from './components/HomeView';
 import { OfflineIndicator } from './components/OfflineIndicator';
-import { PWAUpdatePrompt } from './components/PWAUpdatePrompt';
 import { useLanguage } from './context/LanguageContext';
 import { useDutyPoints } from './hooks/useDutyPoints';
 import { useGuards } from './hooks/useGuards';
@@ -505,7 +504,6 @@ export default function App() {
       />
 
       {!isNavigating && <OfflineIndicator />}
-      <PWAUpdatePrompt />
     </div>
   );
 }

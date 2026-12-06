@@ -11,7 +11,7 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       VitePWA({
-        registerType: 'prompt',
+        registerType: 'autoUpdate',
         manifestFilename: 'manifest.webmanifest',
         includeAssets: [
           'assets/aistudio/Screenshot_2026-12-05-22-21-59-507-edit_com.openai.chatgpt_b37e3f83.jpg',
