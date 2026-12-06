@@ -190,7 +190,8 @@ export function HomeView({
         return t.backupReadError;
       case 'validation_err': {
         const res = validateImportedBackup(backupNotice.rawText, language);
-        return res.ok ? null : res.error;
+        if (res.ok === false) return res.error;
+        return null;
       }
       case 'restore_ok':
         return t.restoreSuccess(

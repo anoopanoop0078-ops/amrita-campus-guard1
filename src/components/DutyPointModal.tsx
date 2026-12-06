@@ -182,7 +182,7 @@ export function DutyPointModal({
     const result = await requestCurrentDeviceGps(language);
     setIsLocatingGps(false);
 
-    if (!result.ok) {
+    if (result.ok === false) {
       setGpsFeedback({
         type: 'error',
         message: result.error,
@@ -216,7 +216,7 @@ export function DutyPointModal({
     }
 
     const res = onSave(buildDraft(), editingPoint?.id);
-    if (!res.ok) {
+    if (res.ok === false) {
       setError(res.error);
       return;
     }
