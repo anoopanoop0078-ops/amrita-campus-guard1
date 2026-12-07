@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Home, List, Map as MapIcon, Plus, Users } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, Home, List, Map as MapIcon, Plus, Users } from 'lucide-react';
 import { CampusGuardLogo } from './components/CampusGuardLogo';
 import {
   CampusSatelliteMap,
@@ -69,6 +69,7 @@ export default function App() {
   } = useGuards(language);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('home');
+  const navigationHistory = useRef<ActiveTab[]>([]);
   const [detailsPointId, setDetailsPointId] = useState<string | null>(null);
   const [detailsReturnTab, setDetailsReturnTab] = useState<PrimaryTab>('list');
   const [selectedPointId, setSelectedPointId] = useState<string | null>(null);
@@ -113,7 +114,7 @@ export default function App() {
   }, [isNavigating]);
 
   const handleOpenMap = (focusPointId?: string) => {
-    setActiveTab('map');
+    handleNavigateToTab('map');
     if (focusPointId) {
       setSelectedPointId(focusPointId);
       setFocusRequest({ pointId: focusPointId, timestamp: Date.now() });
@@ -124,7 +125,7 @@ export default function App() {
     if (typeof initialSearch === 'string') {
       setListSearchQuery(initialSearch);
     }
-    setActiveTab('list');
+    handleNavigateToTab('list');
   };
 
   const handleOpenDetails = (pointId: string, fromTab?: PrimaryTab) => {
@@ -250,6 +251,57 @@ export default function App() {
     }
   };
 
+  const handleNavigateToTab = (tab: PrimaryTab) => {
+    if (activeTab !== tab) {
+      navigationHistory.current = [...navigationHistory.current, activeTab].slice(-20);
+    }
+    setActiveTab(tab);
+  };
+
+  const handleBack = () => {
+    if (isNavigating) return;
+
+    if (isPickingLocation) {
+      handleCancelPicking();
+      return;
+    }
+
+    if (modalOpen) {
+      setModalOpen(false);
+      setPendingDraft(null);
+      return;
+    }
+
+    if (activeTab === "details") {
+      handleBackFromDetails();
+      return;
+    }
+
+    const previousTab = navigationHistory.current.pop();
+    if (previousTab) {
+      setActiveTab(previousTab);
+    } else if (activeTab !== "home") {
+      setActiveTab("home");
+    }
+  };
+
+  const backHandlerRef = useRef(handleBack);
+  backHandlerRef.current = handleBack;
+
+  useEffect(() => {
+    const handlePopState = () => {
+      backHandlerRef.current();
+      window.history.pushState({ acgBackGuard: true }, "");
+    };
+
+    window.history.pushState({ acgBackGuard: true }, "");
+    window.addEventListener("popstate", handlePopState);
+
+    return () => {
+      window.removeEventListener("popstate", handlePopState);
+    };
+  }, []);
+
   const handleDeletePoint = async (id: string): Promise<DutyPointsBatchResult> => {
     if (!canEdit) {
       return { ok: false, error: t.supabaseAdminRequiredError };
@@ -367,10 +419,22 @@ export default function App() {
       {!isNavigating && (
         <>
           <header className="h-12 lg:h-14 shrink-0 px-3 sm:px-6 bg-[#FAF8F1] text-[#1B3124] flex items-center justify-between gap-4 z-30">
+            {activeTab !== "home" && (
+              <button
+                type="button"
+                onClick={handleBack}
+                aria-label="Back"
+                title="Back"
+                className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-lg text-[#2D523E] hover:bg-[#E8F0E9] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2D523E]"
+              >
+                <ArrowLeft className="w-5 h-5" />
+              </button>
+            )}
+
             {/* Zone 1: Brand Logo & Wordmark */}
             <button
               type="button"
-              onClick={() => setActiveTab('home')}
+              onClick={() => handleNavigateToTab('home')}
               className="flex items-center gap-2 sm:gap-2.5 min-w-0 whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2D523E] rounded-lg"
             >
               <CampusGuardLogo size="sm" />
@@ -387,7 +451,7 @@ export default function App() {
             >
               <button
                 type="button"
-                onClick={() => setActiveTab('home')}
+                onClick={() => handleNavigateToTab('home')}
                 className={`py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
                   activeTab === 'home'
                     ? 'border-[#2D523E] text-[#1B3124] font-semibold'
@@ -398,7 +462,7 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => setActiveTab('map')}
+                onClick={() => handleNavigateToTab('map')}
                 className={`py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
                   activeTab === 'map'
                     ? 'border-[#2D523E] text-[#1B3124] font-semibold'
@@ -409,7 +473,7 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => setActiveTab('list')}
+                onClick={() => handleNavigateToTab('list')}
                 className={`py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
                   activeTab === 'list'
                     ? 'border-[#2D523E] text-[#1B3124] font-semibold'
@@ -420,7 +484,7 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => setActiveTab('guards')}
+                onClick={() => handleNavigateToTab('guards')}
                 className={`py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
                   activeTab === 'guards'
                     ? 'border-[#2D523E] text-[#1B3124] font-semibold'
@@ -567,7 +631,7 @@ export default function App() {
               type="button"
               onClick={() => {
                 setIsPickingLocation(false);
-                setActiveTab('home');
+                handleNavigateToTab('home');
               }}
               className={`h-full min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
                 activeTab === 'home'
@@ -581,7 +645,7 @@ export default function App() {
 
             <button
               type="button"
-              onClick={() => setActiveTab('map')}
+              onClick={() => handleNavigateToTab('map')}
               className={`h-full min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
                 activeTab === 'map'
                   ? 'text-[#2D523E] font-semibold'
@@ -596,7 +660,7 @@ export default function App() {
               type="button"
               onClick={() => {
                 setIsPickingLocation(false);
-                setActiveTab('list');
+                handleNavigateToTab('list');
               }}
               className={`h-full min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
                 activeTab === 'list'
@@ -614,7 +678,7 @@ export default function App() {
               type="button"
               onClick={() => {
                 setIsPickingLocation(false);
-                setActiveTab('guards');
+                handleNavigateToTab('guards');
               }}
               className={`h-full min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
                 activeTab === 'guards'
